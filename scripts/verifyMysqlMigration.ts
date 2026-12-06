@@ -1,4 +1,4 @@
-import { checkMysqlConnection, getMysqlPool, query, execute } from '../src/server/db/mysql.ts';
+import { checkPostgresConnection, getPgPool, query, execute } from '../src/server/db/postgres.ts';
 import {
   getCatalog,
   saveProduct,
@@ -25,7 +25,7 @@ import {
   recordCareerApplication,
   updateCareerApplicationStatus,
 } from '../src/server/db/cmsStore.ts';
-import { seedMysqlDatabase } from '../src/server/db/seedMysql.ts';
+import { seedPostgresDatabase } from '../src/server/db/seedPostgres.ts';
 
 async function runTests() {
   console.log('===============================================================');
@@ -47,8 +47,8 @@ async function runTests() {
 
   // 1. Connection & Initial Health
   console.log('--- Test Group 1: MySQL Connectivity & Health ---');
-  const connCheck = await checkMysqlConnection(true);
-  assert(connCheck.connected === true, 'MySQL connection is active and healthy', connCheck.error || '');
+  const connCheck = await checkPostgresConnection(true);
+  assert(connCheck.connected === true, 'PostgreSQL connection is active and healthy', connCheck.error || '');
   assert(connCheck.dbName === 'u157314465_DEYSLA', 'Connected to target database u157314465_DEYSLA');
 
   // 2. Catalog & Products CRUD
@@ -74,7 +74,7 @@ async function runTests() {
   assert(createdProd.status === 'active', 'Product defaults to active status');
 
   // Verify in MySQL directly
-  const [dbProd] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [testProdId]);
+  const [dbProd] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [testProdId]);
   assert(dbProd && dbProd.name === testProdName, 'Product verified directly in cms_products table');
 
   // Update
@@ -106,7 +106,7 @@ async function runTests() {
     isCreate: true,
   });
   assert(testSku.id === testSkuId, 'Catalog item created');
-  const [dbSku] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = ?', [testSkuId]);
+  const [dbSku] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = $1', [testSkuId]);
   assert(dbSku && dbSku.brand_name === 'Fortinet', 'Catalog item verified directly in cms_catalog_items');
 
   // Toggle SKU status
@@ -126,7 +126,7 @@ async function runTests() {
     isCreate: true,
   });
   assert(createdBrand.id === testBrandId, 'Brand created successfully');
-  const [dbBrand] = await query<any>('SELECT * FROM cms_brands WHERE id = ?', [testBrandId]);
+  const [dbBrand] = await query<any>('SELECT * FROM cms_brands WHERE id = $1', [testBrandId]);
   assert(dbBrand && dbBrand.origin === 'United States', 'Brand verified directly in cms_brands');
 
   // 5. CMS Settings & Page Sections
@@ -135,7 +135,7 @@ async function runTests() {
   const testSettingVal = { verified: true, timestamp: Date.now() };
   await updateCmsSetting(testSettingKey, testSettingVal);
 
-  const [dbSetting] = await query<any>('SELECT * FROM cms_settings WHERE setting_key = ?', [testSettingKey]);
+  const [dbSetting] = await query<any>('SELECT * FROM cms_settings WHERE setting_key = $1', [testSettingKey]);
   assert(dbSetting !== undefined, 'CMS setting persisted directly to cms_settings');
 
   // CMS Service
@@ -147,12 +147,12 @@ async function runTests() {
     subServices: ['Power Audit', 'Thermal Mapping'],
   });
   assert(createdService.id === testServiceId, 'CMS Service saved');
-  const [dbSrv] = await query<any>('SELECT * FROM cms_services WHERE id = ?', [testServiceId]);
+  const [dbSrv] = await query<any>('SELECT * FROM cms_services WHERE id = $1', [testServiceId]);
   assert(dbSrv && dbSrv.title === createdService.title, 'Service verified in cms_services');
 
   // Delete CMS Service
   await deleteCmsService(testServiceId);
-  const [deletedSrvCheck] = await query<any>('SELECT * FROM cms_services WHERE id = ?', [testServiceId]);
+  const [deletedSrvCheck] = await query<any>('SELECT * FROM cms_services WHERE id = $1', [testServiceId]);
   assert(!deletedSrvCheck, 'CMS Service deleted from cms_services');
 
   // 6. Customer Inquiries & Complaints
@@ -167,7 +167,7 @@ async function runTests() {
   });
   assert(testComplaint.id.startsWith('CMP-'), 'Complaint generated valid CMP reference ID');
 
-  const [dbComplaint] = await query<any>('SELECT * FROM cms_complaints WHERE id = ?', [testComplaint.id]);
+  const [dbComplaint] = await query<any>('SELECT * FROM cms_complaints WHERE id = $1', [testComplaint.id]);
   assert(dbComplaint && dbComplaint.email === 'tariq.mansoor@example-enterprise.sa', 'Inquiry persisted directly to cms_complaints');
   assert(dbComplaint.type === 'Contact Enquiry', 'Inquiry type persisted correctly');
 
@@ -197,7 +197,7 @@ async function runTests() {
   });
   assert(testQuote.id === testRfqRef, 'Quote generated with correct reference');
 
-  const [dbQuote] = await query<any>('SELECT * FROM cms_quotes WHERE id = ?', [testRfqRef]);
+  const [dbQuote] = await query<any>('SELECT * FROM cms_quotes WHERE id = $1', [testRfqRef]);
   assert(dbQuote && dbQuote.company_name === 'Otaibi Telecom Ltd', 'Quote record verified directly in cms_quotes');
   const parsedItems = JSON.parse(dbQuote.items);
   assert(parsedItems.length === 2, 'Quote items JSON parsed correctly from MySQL');
@@ -215,7 +215,7 @@ async function runTests() {
   });
   assert(testCareer.id.startsWith('CAR-'), 'Career application created with CAR ID');
 
-  const [dbCareer] = await query<any>('SELECT * FROM cms_careers WHERE id = ?', [testCareer.id]);
+  const [dbCareer] = await query<any>('SELECT * FROM cms_careers WHERE id = $1', [testCareer.id]);
   assert(dbCareer && dbCareer.position === 'Senior Network Infrastructure Engineer', 'Career application verified in cms_careers');
 
   // Status update
@@ -247,11 +247,11 @@ async function runTests() {
 
   // 11. Seed Safety Test (Rerun seed and confirm test records are NOT overwritten)
   console.log('\n--- Test Group 11: Idempotent Seed Re-run Safety ---');
-  const seedResult = await seedMysqlDatabase();
-  assert(seedResult.success === true, 'seedMysqlDatabase() executed safely without error');
+  const seedResult = await seedPostgresDatabase();
+  assert(seedResult.success === true, 'seedPostgresDatabase() executed safely without error');
 
   // Verify test product still exists with our updated description
-  const [dbProdAfterSeed] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [testProdId]);
+  const [dbProdAfterSeed] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [testProdId]);
   assert(
     dbProdAfterSeed && dbProdAfterSeed.description === updatedDesc,
     'Seed rerun PRESERVED admin-edited product description (NOT overwritten)'
@@ -259,13 +259,13 @@ async function runTests() {
 
   // Clean up test records
   console.log('\n--- Cleaning up temporary test records ---');
-  await execute('DELETE FROM cms_products WHERE id = ?', [testProdId]);
-  await execute('DELETE FROM cms_catalog_items WHERE id = ?', [testSkuId]);
-  await execute('DELETE FROM cms_brands WHERE id = ?', [testBrandId]);
-  await execute('DELETE FROM cms_settings WHERE setting_key = ?', [testSettingKey]);
-  await execute('DELETE FROM cms_complaints WHERE id = ?', [testComplaint.id]);
-  await execute('DELETE FROM cms_quotes WHERE id = ?', [testRfqRef]);
-  await execute('DELETE FROM cms_careers WHERE id = ?', [testCareer.id]);
+  await execute('DELETE FROM cms_products WHERE id = $1', [testProdId]);
+  await execute('DELETE FROM cms_catalog_items WHERE id = $1', [testSkuId]);
+  await execute('DELETE FROM cms_brands WHERE id = $1', [testBrandId]);
+  await execute('DELETE FROM cms_settings WHERE setting_key = $1', [testSettingKey]);
+  await execute('DELETE FROM cms_complaints WHERE id = $1', [testComplaint.id]);
+  await execute('DELETE FROM cms_quotes WHERE id = $1', [testRfqRef]);
+  await execute('DELETE FROM cms_careers WHERE id = $1', [testCareer.id]);
   console.log('Cleanup completed cleanly.');
 
   // Summary
@@ -273,7 +273,7 @@ async function runTests() {
   console.log(`Verification Complete: ${passed} PASSED, ${failed} FAILED.`);
   console.log('===============================================================');
 
-  const pool = await getMysqlPool();
+  const pool = await getPgPool();
   if (pool) await pool.end();
 
   process.exit(failed > 0 ? 1 : 0);

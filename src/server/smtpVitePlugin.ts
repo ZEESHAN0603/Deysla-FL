@@ -7,6 +7,7 @@ import { POST as contactHandler } from '../../app/api/contact/route.ts';
 import { POST as quoteHandler } from '../../app/api/quote/route.ts';
 import { POST as careersHandler } from '../../app/api/careers/route.ts';
 import { GET as verifySmtpHandler } from '../../app/api/verify-smtp/route.ts';
+import { POST as chatHandler } from '../../app/api/chat/route.ts';
 import { handleAdminApiRequest } from './adminApiHandler.ts';
 
 import fs from 'fs';
@@ -119,6 +120,15 @@ export function smtpApiPlugin(): Plugin {
           return res.end(JSON.stringify({ error: 'Method Not Allowed' }));
         }
         handleNodeRequest(req, res, verifySmtpHandler);
+      });
+
+      server.middlewares.use('/api/chat', (req: IncomingMessage, res: ServerResponse) => {
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.setHeader('Content-Type', 'application/json');
+          return res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+        }
+        handleNodeRequest(req, res, chatHandler);
       });
     },
   };

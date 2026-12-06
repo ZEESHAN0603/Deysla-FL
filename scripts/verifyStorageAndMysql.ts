@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
-import { query, execute, getMysqlPool } from '../src/server/db/mysql.ts';
+import { query, execute, getPgPool } from '../src/server/db/postgres.ts';
 import { getCatalog, saveProduct } from '../src/server/db/database.ts';
 import {
   getUploadsDir,
@@ -15,9 +15,9 @@ async function runVerification() {
   console.log('DEYSLA — Storage & MySQL CMS End-to-End Verification Test');
   console.log('===============================================================\n');
 
-  const pool = await getMysqlPool();
+  const pool = await getPgPool();
   if (!pool) {
-    throw new Error('Could not establish MySQL connection pool.');
+    throw new Error('Could not establish PostgreSQL connection pool.');
   }
 
   const testId = `test-verify-${Date.now()}`;
@@ -68,9 +68,9 @@ async function runVerification() {
     // ------------------------------------------------------------------------
     // Step 3: Verify MySQL cms_media registration
     // ------------------------------------------------------------------------
-    console.log('Step 3: Checking MySQL cms_media table record...');
+    console.log('Step 3: Checking PostgreSQL cms_media table record...');
     const mediaRows = await query<any>(
-      'SELECT id, filename, public_url, size_bytes, mime_type, uploaded_at FROM cms_media WHERE filename = ?',
+      'SELECT id, filename, public_url, size_bytes, mime_type, uploaded_at FROM cms_media WHERE filename = $1',
       [uploadedFilename]
     );
 
@@ -136,7 +136,7 @@ async function runVerification() {
     const directUpdatedName = `Direct MySQL Updated ${testId}`;
     const directUpdatedDesc = `Directly edited via raw SQL at ${new Date().toISOString()}`;
     await execute(
-      'UPDATE cms_products SET name = ?, description = ?, updated_at = NOW() WHERE id = ?',
+      'UPDATE cms_products SET name = $1, description = $2, updated_at = NOW() WHERE id = $3',
       [directUpdatedName, directUpdatedDesc, testId]
     );
 
@@ -154,9 +154,9 @@ async function runVerification() {
     // Step 8: Clean up only the disposable test data
     // ------------------------------------------------------------------------
     console.log('Step 8: Cleaning up test data...');
-    await execute('DELETE FROM cms_products WHERE id = ?', [testId]);
-    await execute('DELETE FROM cms_media WHERE filename = ?', [uploadedFilename]);
-    await execute('DELETE FROM cms_audit_logs WHERE entity_id = ? OR details LIKE ?', [testId, `%${uploadedUrl}%`]);
+    await execute('DELETE FROM cms_products WHERE id = $1', [testId]);
+    await execute('DELETE FROM cms_media WHERE filename = $1', [uploadedFilename]);
+    await execute('DELETE FROM cms_audit_logs WHERE entity_id = $1 OR details LIKE $2', [testId, `%${uploadedUrl}%`]);
 
     if (fs.existsSync(uploadedFilePath)) {
       fs.unlinkSync(uploadedFilePath);
@@ -172,9 +172,9 @@ async function runVerification() {
 
     // Attempt cleanup on failure
     try {
-      await execute('DELETE FROM cms_products WHERE id = ?', [testId]);
+      await execute('DELETE FROM cms_products WHERE id = $1', [testId]);
       if (uploadedFilename) {
-        await execute('DELETE FROM cms_media WHERE filename = ?', [uploadedFilename]);
+        await execute('DELETE FROM cms_media WHERE filename = $1', [uploadedFilename]);
       }
       if (uploadedFilePath && fs.existsSync(uploadedFilePath)) {
         fs.unlinkSync(uploadedFilePath);

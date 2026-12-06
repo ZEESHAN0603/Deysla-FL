@@ -29,6 +29,116 @@ interface ChatbotButtonProps {
   isHidden?: boolean;
 }
 
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={idx} className="px-1 py-0.5 rounded bg-slate-100 text-sky-800 font-mono text-[11px]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function StructuredBotMessage({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: { type: "ul" | "ol"; items: string[] } | null = null;
+
+  const flushList = (keyPrefix: string) => {
+    if (!listItems) return;
+    if (listItems.type === "ul") {
+      blocks.push(
+        <ul key={`${keyPrefix}-ul`} className="space-y-1 ps-1">
+          {listItems.items.map((item, i) => (
+            <li key={i} className="flex items-start gap-2 leading-relaxed">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#ff5e00] shrink-0" />
+              <span>{renderInlineFormatting(item)}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    } else {
+      blocks.push(
+        <ol key={`${keyPrefix}-ol`} className="space-y-1 ps-1">
+          {listItems.items.map((item, i) => (
+            <li key={i} className="flex items-start gap-1.5 leading-relaxed">
+              <span className="font-semibold text-[#0052cc] shrink-0">{i + 1}.</span>
+              <span>{renderInlineFormatting(item)}</span>
+            </li>
+          ))}
+        </ol>
+      );
+    }
+    listItems = null;
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(`l-${idx}`);
+      return;
+    }
+
+    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      flushList(`l-${idx}`);
+      blocks.push(
+        <h4 key={`h-${idx}`} className="font-bold text-slate-900 text-xs sm:text-[13px] pt-1">
+          {renderInlineFormatting(headingMatch[1])}
+        </h4>
+      );
+      return;
+    }
+
+    if (/^\*\*[^*]+\*\*:?$/.test(line)) {
+      flushList(`l-${idx}`);
+      blocks.push(
+        <h4 key={`bh-${idx}`} className="font-bold text-slate-900 text-xs sm:text-[13px] pt-1">
+          {line.replace(/^\*\*|\*\*:?$/g, "")}
+        </h4>
+      );
+      return;
+    }
+
+    const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+    if (bulletMatch) {
+      if (listItems && listItems.type !== "ul") flushList(`l-${idx}`);
+      if (!listItems) listItems = { type: "ul", items: [] };
+      listItems.items.push(bulletMatch[1]);
+      return;
+    }
+
+    const olMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (olMatch) {
+      if (listItems && listItems.type !== "ol") flushList(`l-${idx}`);
+      if (!listItems) listItems = { type: "ol", items: [] };
+      listItems.items.push(olMatch[1]);
+      return;
+    }
+
+    flushList(`l-${idx}`);
+    blocks.push(
+      <p key={`p-${idx}`} className="leading-relaxed">
+        {renderInlineFormatting(line)}
+      </p>
+    );
+  });
+
+  flushList("end");
+  return <div className="space-y-1.5">{blocks}</div>;
+}
+
 export const ChatbotButton: React.FC<ChatbotButtonProps> = ({ isHidden = false }) => {
   const { language, formatPath } = useLanguage();
   const isAr = language === "ar";
@@ -37,6 +147,12 @@ export const ChatbotButton: React.FC<ChatbotButtonProps> = ({ isHidden = false }
   const [hasUnread, setHasUnread] = useState(true);
   const [inputValue, setInputValue] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [sessionId, setSessionId] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return window.sessionStorage.getItem("deysla_chat_session") || "";
+    }
+    return "";
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const initialBotGreeting: ChatMessage = {
@@ -77,124 +193,72 @@ export const ChatbotButton: React.FC<ChatbotButtonProps> = ({ isHidden = false }
     setHasUnread(false);
   };
 
-  const generateBotResponse = (userText: string, actionKey?: string) => {
-    const textLower = userText.toLowerCase();
-    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
+  const generateBotResponse = async (userText: string, currentMessages: ChatMessage[]) => {
+    const now = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setIsTyping(true);
 
-    setTimeout(() => {
-      let reply: ChatMessage;
+    try {
+      const history = currentMessages
+        .filter((m) => m.id !== "welcome-1")
+        .slice(-8)
+        .map((m) => ({
+          role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+          content: m.text,
+        }));
 
-      if (actionKey === "rfq" || textLower.includes("quote") || textLower.includes("rfq") || textLower.includes("سع") || textLower.includes("طلب")) {
-        reply = {
-          id: `bot-${Date.now()}`,
-          sender: "bot",
-          text: isAr
-            ? "يمكنك تصفح كتالوج الأجهزة وإضافة المنتجات لسلة التسعيرة الرسمية، أو إرسال متطلبات مشروعك مباشرة لفريق المبيعات الفنية."
-            : "You can browse our hardware catalog to add items to your official Request for Quote (RFQ) basket, or submit your bill of quantities directly to our engineering team.",
-          timestamp: now,
-          actionLink: {
-            label: isAr ? "تصفح كتالوج المنتجات" : "Browse Products Catalog",
-            url: formatPath("/products"),
-          },
-          quickReplies: isAr
-            ? [
-              { label: "🏷️ العلامات التجارية", action: "brands" },
-              { label: "📞 التواصل مع المبيعات", action: "contact" },
-            ]
-            : [
-              { label: "🏷️ OEM Brands", action: "brands" },
-              { label: "📞 Contact Sales Team", action: "contact" },
-            ],
-        };
-      } else if (actionKey === "brands" || textLower.includes("brand") || textLower.includes("مارك") || textLower.includes("cisco") || textLower.includes("dell") || textLower.includes("fortinet")) {
-        reply = {
-          id: `bot-${Date.now()}`,
-          sender: "bot",
-          text: isAr
-            ? "نحن وكلاء وموزعون معتمدون لأكثر من 50 علامة تجارية عالمية تشمل: Cisco, Dell, HP Enterprise, Fortinet, Aruba, Belden, Panduit, Schneider Electric وغيرها."
-            : "We are authorized distributors for 50+ global technology brands including Cisco, Dell, HP Enterprise, Fortinet, Aruba, Belden, Panduit, Schneider Electric, and more.",
-          timestamp: now,
-          actionLink: {
-            label: isAr ? "استعراض صفحة العلامات التجارية" : "View Brands Showcase",
-            url: formatPath("/brands"),
-          },
-          quickReplies: isAr
-            ? [
-              { label: "📄 طلب تسعيرة للماركات", action: "rfq" },
-              { label: "📞 اتصال مباشر", action: "contact" },
-            ]
-            : [
-              { label: "📄 Request Brand Quote", action: "rfq" },
-              { label: "📞 Direct Contact", action: "contact" },
-            ],
-        };
-      } else if (actionKey === "services" || textLower.includes("service") || textLower.includes("خدم") || textLower.includes("شبك") || textLower.includes("cabling")) {
-        reply = {
-          id: `bot-${Date.now()}`,
-          sender: "bot",
-          text: isAr
-            ? "نقدم حلول البنية التحتية المتكاملة: التمديدات الهيكلية للألياف والنحاس، تجهيز مراكز البيانات، الشبكات المؤسسية، أنظمة المراقبة CCTV والتحكم في الدخول، والحلول الصوتية."
-            : "We offer end-to-end turnkey services: Structured Cabling (Fiber & Copper), Tier-3 Data Center builds, Enterprise Networking, CCTV & Access Control, and Unified Communications.",
-          timestamp: now,
-          actionLink: {
-            label: isAr ? "استكشاف جميع الخدمات" : "Explore IT Services",
-            url: formatPath("/services"),
-          },
-        };
-      } else if (actionKey === "contact" || textLower.includes("contact") || textLower.includes("phone") || textLower.includes("اتصال") || textLower.includes("رقم") || textLower.includes("ايميل")) {
-        reply = {
-          id: `bot-${Date.now()}`,
-          sender: "bot",
-          text: isAr
-            ? `يسعدنا اتصالك بنا! 
-🏢 المقر: ${COMPANY_DATA.contact.primaryLocation}
-📞 الهاتف: ${COMPANY_DATA.contact.phone}
-✉️ البريد: ${COMPANY_DATA.contact.email}
-ساعات العمل: الأحد - الخميس: 8:00 ص - 5:00 م.`
-            : `We are ready to assist you!
-🏢 Office: ${COMPANY_DATA.contact.primaryLocation}
-📞 Phone: ${COMPANY_DATA.contact.phone}
-✉️ Email: ${COMPANY_DATA.contact.email}
-Hours: Sunday - Thursday: 8:00 AM - 5:00 PM.`,
-          timestamp: now,
-          actionLink: {
-            label: isAr ? "صفحة اتصل بنا" : "Go to Contact Page",
-            url: formatPath("/contact"),
-          },
-        };
-      } else {
-        reply = {
-          id: `bot-${Date.now()}`,
-          sender: "bot",
-          text: isAr
-            ? "شكراً لتواصلك! يمكنك استعراض الكتالوج أو اختيار أحد الخيارات السريعة أدناه، أو التحدث مباشرة مع مهندسينا عبر صفحة الاتصال."
-            : "Thank you for reaching out! You can explore our catalog or pick a quick topic below, or connect directly with our technical advisors.",
-          timestamp: now,
-          quickReplies: isAr
-            ? [
-              { label: "📄 طلب تسعيرة (RFQ)", action: "rfq" },
-              { label: "🏷️ العلامات التجارية", action: "brands" },
-              { label: "📞 التواصل مع المستشار", action: "contact" },
-            ]
-            : [
-              { label: "📄 Request Quote (RFQ)", action: "rfq" },
-              { label: "🏷️ Partner Brands", action: "brands" },
-              { label: "📞 Talk to Advisor", action: "contact" },
-            ],
-        };
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: sessionId || undefined,
+          message: userText,
+          language,
+          history,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (data?.sessionId && typeof window !== "undefined") {
+        setSessionId(data.sessionId);
+        window.sessionStorage.setItem("deysla_chat_session", data.sessionId);
       }
 
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+
+      const reply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: "bot",
+        text: data.reply,
+        timestamp: now(),
+        actionLink: data.actionLink || undefined,
+      };
       setMessages((prev) => [...prev, reply]);
+    } catch (err: any) {
+      const fallbackReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: "bot",
+        text: isAr
+          ? `عذراً، تعذر الاتصال بالمساعد الذكي حالياً (${err?.message || "خطأ في الاتصال"}). يمكنك التواصل معنا مباشرة عبر ${COMPANY_DATA.contact.email} أو ${COMPANY_DATA.contact.phone}.`
+          : `Sorry, the AI assistant is temporarily unavailable (${err?.message || "connection error"}). You can reach our team directly at ${COMPANY_DATA.contact.email} or ${COMPANY_DATA.contact.phone}.`,
+        timestamp: now(),
+        actionLink: {
+          label: isAr ? "صفحة اتصل بنا" : "Go to Contact Page",
+          url: formatPath("/contact"),
+        },
+      };
+      setMessages((prev) => [...prev, fallbackReply]);
+    } finally {
       setIsTyping(false);
-    }, 600);
+    }
   };
 
   const handleSendMessage = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = inputValue.trim();
-    if (!trimmed) return;
+    if (!trimmed || isTyping) return;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -203,24 +267,31 @@ Hours: Sunday - Thursday: 8:00 AM - 5:00 PM.`,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const nextMessages = [...messages, userMsg];
+    setMessages(nextMessages);
     setInputValue("");
-    generateBotResponse(trimmed);
+    void generateBotResponse(trimmed, messages);
   };
 
-  const handleQuickReply = (action: string, label: string) => {
+  const handleQuickReply = (_action: string, label: string) => {
+    if (isTyping) return;
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: "user",
       text: label,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
-    setMessages((prev) => [...prev, userMsg]);
-    generateBotResponse(label, action);
+    const nextMessages = [...messages, userMsg];
+    setMessages(nextMessages);
+    void generateBotResponse(label, messages);
   };
 
   const handleResetChat = () => {
     setMessages([initialBotGreeting]);
+    setSessionId("");
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("deysla_chat_session");
+    }
   };
 
   return (
@@ -312,7 +383,11 @@ Hours: Sunday - Thursday: 8:00 AM - 5:00 PM.`,
                     : "bg-white border border-slate-200/90 text-slate-800 rounded-bl-2xs"
                     }`}
                 >
-                  <p className="leading-relaxed whitespace-pre-line">{msg.text}</p>
+                  {msg.sender === "bot" ? (
+                    <StructuredBotMessage text={msg.text} />
+                  ) : (
+                    <p className="leading-relaxed whitespace-pre-line">{msg.text}</p>
+                  )}
 
                   {/* Optional Action Link */}
                   {msg.actionLink && (

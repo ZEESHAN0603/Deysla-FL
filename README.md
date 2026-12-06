@@ -103,13 +103,12 @@ Built with a performance-first architecture, the platform features:
 - **Environment Management**: Dotenv (`dotenv`)
 - **Email Delivery**: Nodemailer (`nodemailer`, `@types/nodemailer`)
 - **Image Processing**: Sharp (`sharp`)
-- **AI Integration**: Google GenAI SDK (`@google/genai`)
+- **AI Integration**: NVIDIA NIM API (`qwen/qwen2.5-72b-instruct`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3.5-rerank-1b`)
 
 ### 3.3 Database & Data Layer
-- **Relational Database**: Hostinger MySQL (`u157314465_DEYSLA`) via `mysql2` connection pooling with SSL support.
-- **Fallback Database**: High-performance local JSON storage (`data/db/*.json`).
-- **Database Engine**: InnoDB with `utf8mb4_unicode_ci` character encoding.
-- **Migrations**: Custom zero-dependency DDL migration runner (`src/server/db/migrations/runMigrations.ts`).
+- **Relational Database**: PostgreSQL (`pg` connection pooling with optional SSL) hosted on Hostinger VPS.
+- **Static Bootstrap Fallback**: Read-only TypeScript seed data (`src/data/*.ts`) when PostgreSQL is unconfigured locally.
+- **Migrations**: Custom DDL migration runner (`src/server/db/migrations/runMigrations.ts`).
 
 ---
 
@@ -244,20 +243,19 @@ SMTP_FROM="DEYSLA IT Solutions <info@sa.deysla.com>"
 CONTACT_EMAIL="info@sa.deysla.com"
 
 # ------------------------------------------------------------------------------
-# Hostinger MySQL Database Configuration (Optional - Falls back to JSON DB)
-# Target Database: u157314465_DEYSLA
+# PostgreSQL Database Configuration (Hostinger VPS, Server-Side Only)
 # ------------------------------------------------------------------------------
-DB_HOST="srv1412.hstgr.io"
-DB_PORT="3306"
-DB_USER="u157314465_DEYSLA"
-DB_PASSWORD="your-mysql-user-password"
-DB_NAME="u157314465_DEYSLA"
+DB_HOST="localhost"
+DB_PORT="5432"
+DB_USER="deysla_app"
+DB_PASSWORD="your-strong-database-password"
+DB_NAME="deysla"
 DB_SSL="false"
 
 # ------------------------------------------------------------------------------
-# Frontend & Platform Environment Variables
+# AI, Frontend & Platform Environment Variables
 # ------------------------------------------------------------------------------
-GEMINI_API_KEY="your-gemini-api-key"
+NVIDIA_API_KEY="nvapi-your-nvidia-api-key"
 APP_URL="http://localhost:3000"
 VITE_GOOGLE_MAPS_API_KEY="your-google-maps-api-key"
 

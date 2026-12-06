@@ -6,6 +6,7 @@ import { POST as contactHandler } from './app/api/contact/route';
 import { POST as quoteHandler } from './app/api/quote/route';
 import { POST as careersHandler } from './app/api/careers/route';
 import { GET as verifySmtpHandler } from './app/api/verify-smtp/route';
+import { POST as chatHandler } from './app/api/chat/route';
 import { handleAdminApiRequest } from './src/server/adminApiHandler';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
@@ -41,6 +42,10 @@ app.post('/api/careers', (req, res) => {
 
 app.get('/api/verify-smtp', (req, res) => {
   handleNodeRequest(req, res, verifySmtpHandler);
+});
+
+app.post('/api/chat', (req, res) => {
+  handleNodeRequest(req, res, chatHandler);
 });
 
 

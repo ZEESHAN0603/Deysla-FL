@@ -75,21 +75,20 @@ SMTP_FROM="DEYSLA IT Solutions <info@sa.deysla.com>"
 CONTACT_EMAIL="info@sa.deysla.com"
 
 # ==============================================================================
-# Hostinger MySQL Database Configuration (Optional - Falls back to JSON DB)
-# Target Database: u157314465_DEYSLA
+# PostgreSQL Database Configuration (Server-Side)
 # ==============================================================================
-DB_HOST="srv1412.hstgr.io"
-DB_PORT="3306"
-DB_USER="u157314465_DEYSLA"
-DB_PASSWORD="your-mysql-user-password"
-DB_NAME="u157314465_DEYSLA"
+DB_HOST="localhost"
+DB_PORT="5432"
+DB_USER="deysla_app"
+DB_PASSWORD="your-strong-database-password"
+DB_NAME="deysla"
 DB_SSL="false"
 
 # ==============================================================================
-# Frontend & Third-Party APIs
+# AI, Frontend & Third-Party APIs
 # ==============================================================================
-# GEMINI_API_KEY: Used for AI assistant features
-GEMINI_API_KEY="your-gemini-api-key"
+# NVIDIA_API_KEY: Server-side key for NVIDIA NIM AI Chatbot & Reranker
+NVIDIA_API_KEY="nvapi-your-nvidia-api-key"
 
 # APP_URL: Base URL of the running application
 APP_URL="http://localhost:3000"

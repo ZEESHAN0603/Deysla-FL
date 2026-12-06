@@ -1,15 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import { getMysqlPool } from '../src/server/db/mysql.ts';
+import { getPgPool } from '../src/server/db/postgres.ts';
 
 async function main() {
-  const pool = await getMysqlPool();
+  const pool = await getPgPool();
   if (!pool) {
-    console.error('MySQL pool unavailable');
+    console.error('PostgreSQL pool unavailable');
     process.exit(1);
   }
 
-  const conn = await pool.getConnection();
+  const client = await pool.connect();
   try {
     // 1. Complaints
     const complaintsFile = path.resolve('data/db/complaints.json');
@@ -17,9 +17,10 @@ async function main() {
       const complaints = JSON.parse(fs.readFileSync(complaintsFile, 'utf-8'));
       let cCount = 0;
       for (const c of complaints) {
-        const [res]: [any, any] = await conn.query(
-          `INSERT IGNORE INTO cms_complaints (id, name, email, contact, company_name, message, type, status, notes, submitted_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        const res = await client.query(
+          `INSERT INTO cms_complaints (id, name, email, contact, company_name, message, type, status, notes, submitted_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (id) DO NOTHING`,
           [
             c.id,
             c.name,
@@ -34,9 +35,9 @@ async function main() {
             c.updatedAt ? new Date(c.updatedAt) : new Date(),
           ]
         );
-        if (res.affectedRows > 0) cCount++;
+        if ((res.rowCount ?? 0) > 0) cCount++;
       }
-      console.log(`Synced complaints to MySQL: ${cCount} new records inserted.`);
+      console.log(`Synced complaints to PostgreSQL: ${cCount} new records inserted.`);
     }
 
     // 2. Quotes
@@ -45,9 +46,10 @@ async function main() {
       const quotes = JSON.parse(fs.readFileSync(quotesFile, 'utf-8'));
       let qCount = 0;
       for (const q of quotes) {
-        const [res]: [any, any] = await conn.query(
-          `INSERT IGNORE INTO cms_quotes (id, name, email, phone, company_name, city, project_timeline, notes, items, status, submitted_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        const res = await client.query(
+          `INSERT INTO cms_quotes (id, name, email, phone, company_name, city, project_timeline, notes, items, status, submitted_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)
+           ON CONFLICT (id) DO NOTHING`,
           [
             q.id,
             q.name,
@@ -63,9 +65,9 @@ async function main() {
             q.updatedAt ? new Date(q.updatedAt) : new Date(),
           ]
         );
-        if (res.affectedRows > 0) qCount++;
+        if ((res.rowCount ?? 0) > 0) qCount++;
       }
-      console.log(`Synced quotes to MySQL: ${qCount} new records inserted.`);
+      console.log(`Synced quotes to PostgreSQL: ${qCount} new records inserted.`);
     }
 
     // 3. Audit logs
@@ -74,9 +76,10 @@ async function main() {
       const logs = JSON.parse(fs.readFileSync(auditFile, 'utf-8'));
       let lCount = 0;
       for (const l of logs) {
-        const [res]: [any, any] = await conn.query(
-          `INSERT IGNORE INTO cms_audit_logs (id, timestamp, user, action, entity, entity_id, details)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        const res = await client.query(
+          `INSERT INTO cms_audit_logs (id, timestamp, "user", action, entity, entity_id, details)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (id) DO NOTHING`,
           [
             l.id,
             l.timestamp ? new Date(l.timestamp) : new Date(),
@@ -87,18 +90,17 @@ async function main() {
             l.details || '',
           ]
         );
-        if (res.affectedRows > 0) lCount++;
+        if ((res.rowCount ?? 0) > 0) lCount++;
       }
-      console.log(`Synced audit logs to MySQL: ${lCount} new records inserted.`);
+      console.log(`Synced audit logs to PostgreSQL: ${lCount} new records inserted.`);
     }
 
-    // Print final counts
-    const [[{ cTotal }]]: [any, any] = await conn.query('SELECT COUNT(*) as cTotal FROM cms_complaints');
-    const [[{ qTotal }]]: [any, any] = await conn.query('SELECT COUNT(*) as qTotal FROM cms_quotes');
-    const [[{ aTotal }]]: [any, any] = await conn.query('SELECT COUNT(*) as aTotal FROM cms_audit_logs');
-    console.log(`Final MySQL counts -> Complaints: ${cTotal}, Quotes: ${qTotal}, Audit Logs: ${aTotal}`);
+    const cTotal = (await client.query('SELECT COUNT(*)::int AS count FROM cms_complaints')).rows[0].count;
+    const qTotal = (await client.query('SELECT COUNT(*)::int AS count FROM cms_quotes')).rows[0].count;
+    const aTotal = (await client.query('SELECT COUNT(*)::int AS count FROM cms_audit_logs')).rows[0].count;
+    console.log(`Final PostgreSQL counts -> Complaints: ${cTotal}, Quotes: ${qTotal}, Audit Logs: ${aTotal}`);
   } finally {
-    conn.release();
+    client.release();
     await pool.end();
   }
 }

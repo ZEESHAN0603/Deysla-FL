@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { query, execute, checkMysqlConnection, isMysqlConfigured, withTransaction } from './mysql.ts';
+import { query, execute, checkPostgresConnection, isPostgresConfigured, withTransaction } from './postgres.ts';
 
 // Static seed defaults for read-only bootstrap/fallback
 import { PRODUCTS_DATA, ProductType } from '../../data/products.ts';
@@ -111,17 +111,17 @@ function parseJsonField<T>(value: any, fallback: T): T {
 // Audit Logging (MySQL backed)
 // ----------------------------------------------------------------------------
 export async function logAudit(entry: Omit<AuditLogEntry, 'id' | 'timestamp'>): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    console.warn('[DEYSLA DB] MySQL unavailable for audit log:', entry);
+    console.warn('[DEYSLA DB] PostgreSQL unavailable for audit log:', entry);
     return;
   }
 
   const id = `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   try {
     await execute(
-      `INSERT INTO cms_audit_logs (id, timestamp, user, action, entity, entity_id, details)
-       VALUES (?, NOW(), ?, ?, ?, ?, ?)`,
+      `INSERT INTO cms_audit_logs (id, timestamp, "user", action, entity, entity_id, details)
+       VALUES ($1, NOW(), $2, $3, $4, $5, $6)`,
       [id, entry.user || 'admin', entry.action, entry.entity, entry.entityId, entry.details || '']
     );
   } catch (err: any) {
@@ -130,13 +130,13 @@ export async function logAudit(entry: Omit<AuditLogEntry, 'id' | 'timestamp'>): 
 }
 
 export async function getAuditLogs(): Promise<AuditLogEntry[]> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
     return [];
   }
 
   const rows = await query<any>(
-    'SELECT id, timestamp, user, action, entity, entity_id, details FROM cms_audit_logs ORDER BY timestamp DESC LIMIT 500'
+    'SELECT id, timestamp, "user", action, entity, entity_id, details FROM cms_audit_logs ORDER BY timestamp DESC LIMIT 500'
   );
 
   return rows.map((r: any) => ({
@@ -154,7 +154,7 @@ export async function getAuditLogs(): Promise<AuditLogEntry[]> {
 // Catalogue Operations (MySQL backed with read-only bootstrap fallback)
 // ----------------------------------------------------------------------------
 export async function getCatalog(): Promise<CatalogStore> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
 
   if (connCheck.connected) {
     try {
@@ -224,7 +224,7 @@ export async function getCatalog(): Promise<CatalogStore> {
 
       // 4. Product Categories
       const categoryRows = await query<any>(
-        'SELECT * FROM cms_product_categories WHERE is_active = 1 ORDER BY sort_order ASC'
+        'SELECT * FROM cms_product_categories WHERE is_active = TRUE ORDER BY sort_order ASC'
       );
       const categories: ProductCategory[] = categoryRows.length > 0
         ? categoryRows.map((c: any) => {
@@ -297,13 +297,13 @@ export async function getCatalog(): Promise<CatalogStore> {
         brandEquipmentItems,
       };
     } catch (err: any) {
-      console.error('[DEYSLA DB] Failed to query catalog from MySQL:', err?.message);
-      throw new Error(`Failed to load catalog from MySQL database: ${err?.message}`);
+      console.error('[DEYSLA DB] Failed to query catalog from PostgreSQL:', err?.message);
+      throw new Error(`Failed to load catalog from PostgreSQL database: ${err?.message}`);
     }
   }
 
-  if (isMysqlConfigured()) {
-    throw new Error(`MySQL database connection failed: ${connCheck.error || 'Database unavailable'}. Please check your Hostinger MySQL configuration.`);
+  if (isPostgresConfigured()) {
+    throw new Error(`PostgreSQL database connection failed: ${connCheck.error || 'Database unavailable'}. Please check your PostgreSQL configuration.`);
   }
 
   // Fallback for read-only static bootstrap ONLY if MySQL is completely unconfigured in environment
@@ -319,9 +319,9 @@ export async function getCatalog(): Promise<CatalogStore> {
 }
 
 export async function saveCatalog(catalog: CatalogStore, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   if (Array.isArray(catalog.products)) {
@@ -355,12 +355,12 @@ async function syncBrandProductLinks(productId: string, newBrandIds: string[], o
 
   for (const brandId of newSet) {
     try {
-      const rows = await query<any>('SELECT id, product_ids FROM cms_brands WHERE id = ?', [brandId]);
+      const rows = await query<any>('SELECT id, product_ids FROM cms_brands WHERE id = $1', [brandId]);
       if (rows && rows.length > 0) {
         const prodIds = parseJsonField<string[]>(rows[0].product_ids, []);
         if (!prodIds.includes(productId)) {
           prodIds.push(productId);
-          await execute('UPDATE cms_brands SET product_ids = ?, updated_at = NOW() WHERE id = ?', [
+          await execute('UPDATE cms_brands SET product_ids = $1::jsonb, updated_at = NOW() WHERE id = $2', [
             JSON.stringify(prodIds),
             brandId,
           ]);
@@ -374,12 +374,12 @@ async function syncBrandProductLinks(productId: string, newBrandIds: string[], o
   for (const brandId of oldSet) {
     if (!newSet.has(brandId)) {
       try {
-        const rows = await query<any>('SELECT id, product_ids FROM cms_brands WHERE id = ?', [brandId]);
+        const rows = await query<any>('SELECT id, product_ids FROM cms_brands WHERE id = $1', [brandId]);
         if (rows && rows.length > 0) {
           const prodIds = parseJsonField<string[]>(rows[0].product_ids, []);
           const filtered = prodIds.filter((id) => id !== productId);
           if (filtered.length !== prodIds.length) {
-            await execute('UPDATE cms_brands SET product_ids = ?, updated_at = NOW() WHERE id = ?', [
+            await execute('UPDATE cms_brands SET product_ids = $1::jsonb, updated_at = NOW() WHERE id = $2', [
               JSON.stringify(filtered),
               brandId,
             ]);
@@ -398,12 +398,12 @@ async function syncProductBrandLinks(brandId: string, newProductIds: string[], o
 
   for (const prodId of newSet) {
     try {
-      const rows = await query<any>('SELECT id, brand_ids FROM cms_products WHERE id = ?', [prodId]);
+      const rows = await query<any>('SELECT id, brand_ids FROM cms_products WHERE id = $1', [prodId]);
       if (rows && rows.length > 0) {
         const brandIds = parseJsonField<string[]>(rows[0].brand_ids, []);
         if (!brandIds.includes(brandId)) {
           brandIds.push(brandId);
-          await execute('UPDATE cms_products SET brand_ids = ?, updated_at = NOW() WHERE id = ?', [
+          await execute('UPDATE cms_products SET brand_ids = $1::jsonb, updated_at = NOW() WHERE id = $2', [
             JSON.stringify(brandIds),
             prodId,
           ]);
@@ -417,12 +417,12 @@ async function syncProductBrandLinks(brandId: string, newProductIds: string[], o
   for (const prodId of oldSet) {
     if (!newSet.has(prodId)) {
       try {
-        const rows = await query<any>('SELECT id, brand_ids FROM cms_products WHERE id = ?', [prodId]);
+        const rows = await query<any>('SELECT id, brand_ids FROM cms_products WHERE id = $1', [prodId]);
         if (rows && rows.length > 0) {
           const brandIds = parseJsonField<string[]>(rows[0].brand_ids, []);
           const filtered = brandIds.filter((id) => id !== brandId);
           if (filtered.length !== brandIds.length) {
-            await execute('UPDATE cms_products SET brand_ids = ?, updated_at = NOW() WHERE id = ?', [
+            await execute('UPDATE cms_products SET brand_ids = $1::jsonb, updated_at = NOW() WHERE id = $2', [
               JSON.stringify(filtered),
               prodId,
             ]);
@@ -442,9 +442,9 @@ export async function saveProduct(
   productData: Partial<StoredProduct> & { name: string; categoryId: string; isCreate?: boolean },
   user = 'admin'
 ): Promise<StoredProduct> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const now = new Date().toISOString();
@@ -454,7 +454,7 @@ export async function saveProduct(
     productId = productData.slug?.trim() || productData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
   }
 
-  const existingRows = await query<any>('SELECT id, slug, status, brand_ids FROM cms_products WHERE id = ?', [productId]);
+  const existingRows = await query<any>('SELECT id, slug, status, brand_ids FROM cms_products WHERE id = $1', [productId]);
   const existing = existingRows[0];
 
   if (existing) {
@@ -468,10 +468,10 @@ export async function saveProduct(
 
     await execute(
       `UPDATE cms_products SET
-        name = ?, slug = ?, category_id = ?, category_name = ?, description = ?,
-        subcategories = ?, key_applications = ?, image = ?, image_alt = ?, brand_ids = ?,
-        status = ?, updated_at = NOW()
-       WHERE id = ?`,
+        name = $1, slug = $2, category_id = $3, category_name = $4, description = $5,
+        subcategories = $6::jsonb, key_applications = $7::jsonb, image = $8, image_alt = $9, brand_ids = $10::jsonb,
+        status = $11, updated_at = NOW()
+       WHERE id = $12`,
       [
         productData.name.trim(),
         updatedSlug,
@@ -488,7 +488,6 @@ export async function saveProduct(
       ]
     );
 
-    // Synchronize cms_brands.product_ids in MySQL
     await syncBrandProductLinks(productId, productData.brandIds || [], oldBrandIds);
 
     await logAudit({
@@ -499,7 +498,7 @@ export async function saveProduct(
       details: `Updated product: ${productData.name.trim()}`,
     });
 
-    const [refetched] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [productId]);
+    const [refetched] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [productId]);
     return {
       id: refetched.id,
       name: refetched.name,
@@ -519,7 +518,7 @@ export async function saveProduct(
   } else {
     // Check for duplicate slug
     const slug = productData.slug || productId;
-    const duplicateSlug = await query<any>('SELECT id FROM cms_products WHERE slug = ?', [slug]);
+    const duplicateSlug = await query<any>('SELECT id FROM cms_products WHERE slug = $1', [slug]);
     if (duplicateSlug.length > 0) {
       throw new Error(`A product with slug "${slug}" already exists.`);
     }
@@ -528,7 +527,7 @@ export async function saveProduct(
       `INSERT INTO cms_products (
         id, name, slug, category_id, category_name, description, subcategories,
         key_applications, image, image_alt, brand_ids, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11::jsonb, $12, NOW(), NOW())`,
       [
         productId,
         productData.name.trim(),
@@ -545,7 +544,6 @@ export async function saveProduct(
       ]
     );
 
-    // Synchronize cms_brands.product_ids in MySQL
     await syncBrandProductLinks(productId, productData.brandIds || [], []);
 
     await logAudit({
@@ -556,7 +554,7 @@ export async function saveProduct(
       details: `Created product: ${productData.name.trim()}`,
     });
 
-    const [refetched] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [productId]);
+    const [refetched] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [productId]);
     return {
       id: refetched.id,
       name: refetched.name,
@@ -577,18 +575,18 @@ export async function saveProduct(
 }
 
 export async function toggleProductStatus(id: string, user = 'admin'): Promise<StoredProduct> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Product with ID "${id}" not found.`);
   }
 
   const newStatus = existing.status === 'inactive' ? 'active' : 'inactive';
-  await execute('UPDATE cms_products SET status = ?, updated_at = NOW() WHERE id = ?', [newStatus, id]);
+  await execute('UPDATE cms_products SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
 
   await logAudit({
     user,
@@ -598,7 +596,7 @@ export async function toggleProductStatus(id: string, user = 'admin'): Promise<S
     details: `Toggled product status to ${newStatus}`,
   });
 
-  const [refetched] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [id]);
+  const [refetched] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [id]);
   return {
     id: refetched.id,
     name: refetched.name,
@@ -618,18 +616,18 @@ export async function toggleProductStatus(id: string, user = 'admin'): Promise<S
 }
 
 export async function deleteProduct(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_products WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_products WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Product with ID "${id}" not found.`);
   }
 
   // Relationship safety check: Check for dependent commercial SKUs
-  const skuRows = await query<any>('SELECT id, name FROM cms_catalog_items WHERE subcategory_id = ?', [id]);
+  const skuRows = await query<any>('SELECT id, name FROM cms_catalog_items WHERE subcategory_id = $1', [id]);
   if (skuRows.length > 0) {
     throw new Error(
       `Cannot delete product "${existing.name}": ${skuRows.length} commercial SKU(s) depend on it (${skuRows.slice(0, 3).map((s: any) => s.name).join(', ')}${skuRows.length > 3 ? '...' : ''}). Please reassign or delete these SKUs first.`
@@ -643,7 +641,7 @@ export async function deleteProduct(id: string, user = 'admin'): Promise<void> {
   }
 
   // Delete product record
-  await execute('DELETE FROM cms_products WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_products WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -662,9 +660,9 @@ export async function saveCatalogItem(
   itemData: Partial<StoredCatalogItem> & { name: string; subcategoryId: string; isCreate?: boolean },
   user = 'admin'
 ): Promise<StoredCatalogItem> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const now = new Date().toISOString();
@@ -674,7 +672,7 @@ export async function saveCatalogItem(
     itemId = `${itemData.subcategoryId}-${itemData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}`;
   }
 
-  const [existing] = await query<any>('SELECT id, status FROM cms_catalog_items WHERE id = ?', [itemId]);
+  const [existing] = await query<any>('SELECT id, status FROM cms_catalog_items WHERE id = $1', [itemId]);
 
   if (existing) {
     if (itemData.isCreate) {
@@ -685,10 +683,10 @@ export async function saveCatalogItem(
 
     await execute(
       `UPDATE cms_catalog_items SET
-        sku = ?, name = ?, part_number = ?, subcategory_id = ?, subcategory_name = ?,
-        category_id = ?, category_name = ?, description = ?, badge = ?, specifications = ?,
-        image = ?, image_webp = ?, brand_name = ?, status = ?, updated_at = NOW()
-       WHERE id = ?`,
+        sku = $1, name = $2, part_number = $3, subcategory_id = $4, subcategory_name = $5,
+        category_id = $6, category_name = $7, description = $8, badge = $9, specifications = $10::jsonb,
+        image = $11, image_webp = $12, brand_name = $13, status = $14, updated_at = NOW()
+       WHERE id = $15`,
       [
         itemData.sku || itemId,
         itemData.name.trim(),
@@ -720,7 +718,7 @@ export async function saveCatalogItem(
       `INSERT INTO cms_catalog_items (
         id, sku, name, part_number, subcategory_id, subcategory_name, category_id, category_name,
         description, badge, specifications, image, image_webp, brand_name, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, NOW(), NOW())`,
       [
         itemId,
         itemData.sku || itemId,
@@ -749,7 +747,7 @@ export async function saveCatalogItem(
     });
   }
 
-  const [refetched] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = ?', [itemId]);
+  const [refetched] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = $1', [itemId]);
   return {
     id: refetched.id,
     sku: refetched.sku,
@@ -772,18 +770,18 @@ export async function saveCatalogItem(
 }
 
 export async function toggleCatalogItemStatus(id: string, user = 'admin'): Promise<StoredCatalogItem> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Catalog item with ID "${id}" not found.`);
   }
 
   const newStatus = existing.status === 'inactive' ? 'active' : 'inactive';
-  await execute('UPDATE cms_catalog_items SET status = ?, updated_at = NOW() WHERE id = ?', [newStatus, id]);
+  await execute('UPDATE cms_catalog_items SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
 
   await logAudit({
     user,
@@ -793,7 +791,7 @@ export async function toggleCatalogItemStatus(id: string, user = 'admin'): Promi
     details: `Toggled sub-product status to ${newStatus}`,
   });
 
-  const [refetched] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = ?', [id]);
+  const [refetched] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = $1', [id]);
   return {
     id: refetched.id,
     sku: refetched.sku,
@@ -816,17 +814,17 @@ export async function toggleCatalogItemStatus(id: string, user = 'admin'): Promi
 }
 
 export async function deleteCatalogItem(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_catalog_items WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Catalog item SKU with ID "${id}" not found.`);
   }
 
-  await execute('DELETE FROM cms_catalog_items WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_catalog_items WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -845,9 +843,9 @@ export async function saveBrand(
   brandData: Partial<StoredBrand> & { name: string; isCreate?: boolean },
   user = 'admin'
 ): Promise<StoredBrand> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const now = new Date().toISOString();
@@ -857,7 +855,7 @@ export async function saveBrand(
     brandId = brandData.slug?.trim() || brandData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
   }
 
-  const [existing] = await query<any>('SELECT id, slug, status, product_ids FROM cms_brands WHERE id = ?', [brandId]);
+  const [existing] = await query<any>('SELECT id, slug, status, product_ids FROM cms_brands WHERE id = $1', [brandId]);
 
   if (existing) {
     if (brandData.isCreate) {
@@ -870,9 +868,9 @@ export async function saveBrand(
 
     await execute(
       `UPDATE cms_brands SET
-        name = ?, slug = ?, logo = ?, category_ids = ?, product_ids = ?,
-        origin = ?, website = ?, description = ?, status = ?, updated_at = NOW()
-       WHERE id = ?`,
+        name = $1, slug = $2, logo = $3, category_ids = $4::jsonb, product_ids = $5::jsonb,
+        origin = $6, website = $7, description = $8, status = $9, updated_at = NOW()
+       WHERE id = $10`,
       [
         brandData.name.trim(),
         updatedSlug,
@@ -887,7 +885,6 @@ export async function saveBrand(
       ]
     );
 
-    // Synchronize cms_products.brand_ids in MySQL
     await syncProductBrandLinks(brandId, brandData.productIds || [], oldProductIds);
 
     await logAudit({
@@ -902,7 +899,7 @@ export async function saveBrand(
     await execute(
       `INSERT INTO cms_brands (
         id, name, slug, logo, category_ids, product_ids, origin, website, description, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+      ) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, NOW(), NOW())`,
       [
         brandId,
         brandData.name.trim(),
@@ -917,7 +914,6 @@ export async function saveBrand(
       ]
     );
 
-    // Synchronize cms_products.brand_ids in MySQL
     await syncProductBrandLinks(brandId, brandData.productIds || [], []);
 
     await logAudit({
@@ -929,7 +925,7 @@ export async function saveBrand(
     });
   }
 
-  const [refetched] = await query<any>('SELECT * FROM cms_brands WHERE id = ?', [brandId]);
+  const [refetched] = await query<any>('SELECT * FROM cms_brands WHERE id = $1', [brandId]);
   return {
     id: refetched.id,
     name: refetched.name,
@@ -947,18 +943,18 @@ export async function saveBrand(
 }
 
 export async function toggleBrandStatus(id: string, user = 'admin'): Promise<StoredBrand> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_brands WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_brands WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Brand with ID "${id}" not found.`);
   }
 
   const newStatus = existing.status === 'inactive' ? 'active' : 'inactive';
-  await execute('UPDATE cms_brands SET status = ?, updated_at = NOW() WHERE id = ?', [newStatus, id]);
+  await execute('UPDATE cms_brands SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
 
   await logAudit({
     user,
@@ -968,7 +964,7 @@ export async function toggleBrandStatus(id: string, user = 'admin'): Promise<Sto
     details: `Toggled brand status to ${newStatus}`,
   });
 
-  const [refetched] = await query<any>('SELECT * FROM cms_brands WHERE id = ?', [id]);
+  const [refetched] = await query<any>('SELECT * FROM cms_brands WHERE id = $1', [id]);
   return {
     id: refetched.id,
     name: refetched.name,
@@ -986,12 +982,12 @@ export async function toggleBrandStatus(id: string, user = 'admin'): Promise<Sto
 }
 
 export async function deleteBrand(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_brands WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_brands WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Brand with ID "${id}" not found.`);
   }
@@ -1011,7 +1007,7 @@ export async function deleteBrand(id: string, user = 'admin'): Promise<void> {
 
   // Safety check: Check if any commercial SKUs reference this brand name
   const [skuCheck] = await query<any>(
-    'SELECT count(*) as count FROM cms_catalog_items WHERE brand_name = ?',
+    'SELECT COUNT(*)::int AS count FROM cms_catalog_items WHERE brand_name = $1',
     [existing.name]
   );
   if (skuCheck && skuCheck.count > 0) {
@@ -1021,10 +1017,10 @@ export async function deleteBrand(id: string, user = 'admin'): Promise<void> {
   }
 
   // Clean up any equipment mapping for this brand
-  await execute('DELETE FROM cms_brand_equipment WHERE brand_id = ?', [id]);
+  await execute('DELETE FROM cms_brand_equipment WHERE brand_id = $1', [id]);
 
   // Delete brand record
-  await execute('DELETE FROM cms_brands WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_brands WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -1040,9 +1036,9 @@ export async function deleteBrand(id: string, user = 'admin'): Promise<void> {
 // Customer Complaints / Contact Inquiries (MySQL-First)
 // ----------------------------------------------------------------------------
 export async function getComplaints(): Promise<ComplaintRecord[]> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database unavailable: ${connCheck.error}`);
+    throw new Error(`PostgreSQL database unavailable: ${connCheck.error}`);
   }
 
   const rows = await query<any>(
@@ -1072,9 +1068,9 @@ export async function recordComplaint(data: {
   message: string;
   type?: 'Contact Enquiry' | 'Complaint';
 }): Promise<ComplaintRecord> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = `CMP-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
@@ -1083,7 +1079,7 @@ export async function recordComplaint(data: {
 
   await execute(
     `INSERT INTO cms_complaints (id, name, email, contact, company_name, message, type, status, submitted_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'New', NOW(), NOW())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'New', NOW(), NOW())`,
     [
       id,
       data.name.trim(),
@@ -1114,12 +1110,12 @@ export async function updateComplaint(
   updates: { status?: 'New' | 'In Progress' | 'Resolved'; notes?: string },
   user = 'admin'
 ): Promise<ComplaintRecord> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_complaints WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_complaints WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Complaint with ID "${id}" not found.`);
   }
@@ -1128,7 +1124,7 @@ export async function updateComplaint(
   const newNotes = updates.notes !== undefined ? updates.notes : existing.notes;
 
   await execute(
-    'UPDATE cms_complaints SET status = ?, notes = ?, updated_at = NOW() WHERE id = ?',
+    'UPDATE cms_complaints SET status = $1, notes = $2, updated_at = NOW() WHERE id = $3',
     [newStatus, newNotes || '', id]
   );
 
@@ -1140,7 +1136,7 @@ export async function updateComplaint(
     details: `Updated complaint status to "${newStatus}"`,
   });
 
-  const [refetched] = await query<any>('SELECT * FROM cms_complaints WHERE id = ?', [id]);
+  const [refetched] = await query<any>('SELECT * FROM cms_complaints WHERE id = $1', [id]);
   return {
     id: refetched.id,
     name: refetched.name,
@@ -1157,17 +1153,17 @@ export async function updateComplaint(
 }
 
 export async function deleteComplaint(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_complaints WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_complaints WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Complaint / inquiry ticket "${id}" not found.`);
   }
 
-  await execute('DELETE FROM cms_complaints WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_complaints WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -1183,9 +1179,9 @@ export async function deleteComplaint(id: string, user = 'admin'): Promise<void>
 // Quotation Requests Operations (MySQL-First)
 // ----------------------------------------------------------------------------
 export async function getQuotes(): Promise<QuoteRecord[]> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database unavailable: ${connCheck.error}`);
+    throw new Error(`PostgreSQL database unavailable: ${connCheck.error}`);
   }
 
   const rows = await query<any>(
@@ -1219,16 +1215,16 @@ export async function recordQuote(data: {
   notes?: string;
   items: any[];
 }): Promise<QuoteRecord> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const now = new Date().toISOString();
 
   await execute(
     `INSERT INTO cms_quotes (id, name, email, phone, company_name, city, project_timeline, notes, items, status, submitted_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', NOW(), NOW())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'Pending', NOW(), NOW())`,
     [
       data.rfqReference,
       data.name.trim(),
@@ -1264,19 +1260,19 @@ export async function updateQuoteStatus(
   notes?: string,
   user = 'admin'
 ): Promise<QuoteRecord> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_quotes WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_quotes WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Quotation request "${id}" not found.`);
   }
 
   const finalNotes = notes !== undefined ? notes : existing.notes;
   await execute(
-    'UPDATE cms_quotes SET status = ?, notes = ?, updated_at = NOW() WHERE id = ?',
+    'UPDATE cms_quotes SET status = $1, notes = $2, updated_at = NOW() WHERE id = $3',
     [status, finalNotes || '', id]
   );
 
@@ -1288,7 +1284,7 @@ export async function updateQuoteStatus(
     details: `Updated RFQ status to: "${status}"${notes ? ` with notes: "${notes}"` : ''}`,
   });
 
-  const [refetched] = await query<any>('SELECT * FROM cms_quotes WHERE id = ?', [id]);
+  const [refetched] = await query<any>('SELECT * FROM cms_quotes WHERE id = $1', [id]);
   return {
     id: refetched.id,
     name: refetched.name,
@@ -1306,17 +1302,17 @@ export async function updateQuoteStatus(
 }
 
 export async function deleteQuote(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_quotes WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_quotes WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Quotation request "${id}" not found.`);
   }
 
-  await execute('DELETE FROM cms_quotes WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_quotes WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -1419,7 +1415,7 @@ export async function getDashboardStats() {
 export async function createCatalogBackup(reason = 'manual'): Promise<string> {
   ensureBackupDir();
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupName = `mysql_catalog_${reason}_${timestamp}.json`;
+  const backupName = `postgres_catalog_${reason}_${timestamp}.json`;
   const backupPath = path.join(BACKUP_DIR, backupName);
 
   const catalog = await getCatalog();

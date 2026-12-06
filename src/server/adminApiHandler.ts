@@ -38,8 +38,8 @@ import {
   updateCareerApplicationStatus,
   deleteCareerApplication,
 } from './db/cmsStore.ts';
-import { checkMysqlConnection, getDatabaseConfig } from './db/mysql.ts';
-import { seedMysqlDatabase } from './db/seedMysql.ts';
+import { checkPostgresConnection, getDatabaseConfig } from './db/postgres.ts';
+import { seedPostgresDatabase } from './db/seedPostgres.ts';
 import { runMigrations } from './db/migrations/runMigrations.ts';
 import {
   authenticateAdminCredentials,
@@ -742,7 +742,7 @@ export async function handleAdminApiRequest(request: Request): Promise<Response>
     }
 
     if (pathname === '/api/admin/cms/db-status' && method === 'GET') {
-      const conn = await checkMysqlConnection(true);
+      const conn = await checkPostgresConnection(true);
       const config = getDatabaseConfig();
       return Response.json({
         success: true,
@@ -756,7 +756,7 @@ export async function handleAdminApiRequest(request: Request): Promise<Response>
 
     if (pathname === '/api/admin/cms/migrate-seed' && method === 'POST') {
       try {
-        const seedResult = await seedMysqlDatabase();
+        const seedResult = await seedPostgresDatabase();
         return Response.json({ ...seedResult });
       } catch (err: any) {
         return Response.json({ success: false, error: err?.message }, { status: 500 });

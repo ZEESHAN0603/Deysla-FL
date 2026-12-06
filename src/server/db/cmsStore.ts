@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { checkMysqlConnection, isMysqlConfigured, query, execute } from './mysql.ts';
+import { checkPostgresConnection, isPostgresConfigured, query, execute } from './postgres.ts';
 import { logAudit } from './database.ts';
 
 // Static defaults for read-only bootstrap / offline fallback
@@ -9,7 +9,7 @@ import { SERVICES_DATA, Service } from '../../data/services.ts';
 import { PROJECTS_DATA, Project } from '../../data/projects.ts';
 import { GALLERY_DATA, GalleryItem } from '../../data/gallery.ts';
 import { REVIEWS_DATA, Review } from '../../data/reviews.ts';
-import { INITIAL_FAQS } from './seedMysql.ts';
+import { INITIAL_FAQS } from './seedPostgres.ts';
 
 export interface CmsPage {
   id: string;
@@ -156,7 +156,7 @@ export async function getPublicCmsContent(): Promise<{
   reviews: Review[];
   faqs: CmsFaq[];
 }> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
 
   if (connCheck.connected) {
     try {
@@ -175,7 +175,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 2. Pages
       const pageRows = await query<any>(
-        'SELECT id, slug, title_en, title_ar, meta_title, meta_description, is_published, updated_at FROM cms_pages WHERE is_published = 1'
+        'SELECT id, slug, title_en, title_ar, meta_title, meta_description, is_published, updated_at FROM cms_pages WHERE is_published = TRUE'
       );
       const pages: CmsPage[] = pageRows.map((r: any) => ({
         ...r,
@@ -184,7 +184,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 3. Sections
       const sectionRows = await query<any>(
-        'SELECT id, page_slug, section_key, title, subtitle, content, sort_order, is_visible, updated_at FROM cms_page_sections WHERE is_visible = 1 ORDER BY sort_order ASC'
+        'SELECT id, page_slug, section_key, title, subtitle, content, sort_order, is_visible, updated_at FROM cms_page_sections WHERE is_visible = TRUE ORDER BY sort_order ASC'
       );
       const sections: CmsPageSection[] = sectionRows.map((r: any) => ({
         ...r,
@@ -194,7 +194,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 4. Services
       const serviceRows = await query<any>(
-        'SELECT * FROM cms_services WHERE is_active = 1 ORDER BY sort_order ASC'
+        'SELECT * FROM cms_services WHERE is_active = TRUE ORDER BY sort_order ASC'
       );
       const services: Service[] = serviceRows.map((r: any) => ({
         id: r.id,
@@ -214,7 +214,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 5. Projects
       const projectRows = await query<any>(
-        'SELECT * FROM cms_projects WHERE is_active = 1 ORDER BY sort_order ASC'
+        'SELECT * FROM cms_projects WHERE is_active = TRUE ORDER BY sort_order ASC'
       );
       const projects: Project[] = projectRows.map((r: any) => ({
         id: r.id,
@@ -233,7 +233,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 6. Gallery
       const galleryRows = await query<any>(
-        'SELECT * FROM cms_gallery WHERE is_active = 1 ORDER BY sort_order ASC'
+        'SELECT * FROM cms_gallery WHERE is_active = TRUE ORDER BY sort_order ASC'
       );
       const gallery: GalleryItem[] = galleryRows.map((r: any) => ({
         id: r.id,
@@ -245,7 +245,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 7. Reviews
       const reviewRows = await query<any>(
-        'SELECT * FROM cms_reviews WHERE is_approved = 1 AND is_active = 1 ORDER BY created_at DESC'
+        'SELECT * FROM cms_reviews WHERE is_approved = TRUE AND is_active = TRUE ORDER BY created_at DESC'
       );
       const reviews: Review[] = reviewRows.map((r: any) => ({
         id: r.id,
@@ -260,7 +260,7 @@ export async function getPublicCmsContent(): Promise<{
 
       // 8. FAQs
       const faqRows = await query<any>(
-        'SELECT * FROM cms_faqs WHERE is_active = 1 ORDER BY sort_order ASC'
+        'SELECT * FROM cms_faqs WHERE is_active = TRUE ORDER BY sort_order ASC'
       );
       const faqs: CmsFaq[] = faqRows.map((r: any) => ({
         id: r.id,
@@ -289,8 +289,8 @@ export async function getPublicCmsContent(): Promise<{
       throw new Error(`Failed to retrieve CMS content from MySQL database: ${err?.message}`);
     }
   }
-  if (isMysqlConfigured()) {
-    throw new Error(`MySQL database connection failed: ${connCheck.error || 'Database unavailable'}. Please verify your Hostinger MySQL connection settings.`);
+  if (isPostgresConfigured()) {
+    throw new Error(`PostgreSQL database connection failed: ${connCheck.error || 'Database unavailable'}. Please verify your PostgreSQL connection settings.`);
   }
 
   // Read-only fallback ONLY for unconfigured offline local development
@@ -312,17 +312,17 @@ export async function getPublicCmsContent(): Promise<{
 // Settings Management (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function updateCmsSetting(key: string, value: any, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const valueStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
 
   await execute(
     `INSERT INTO cms_settings (setting_key, setting_value, updated_at)
-     VALUES (?, ?, NOW())
-     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
+     VALUES ($1, $2, NOW())
+     ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = NOW()`,
     [key, valueStr]
   );
 
@@ -342,9 +342,9 @@ export async function savePageSection(
   sectionData: Partial<CmsPageSection> & { page_slug: string; section_key: string },
   user = 'admin'
 ): Promise<CmsPageSection> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = sectionData.id || `sec-${sectionData.page_slug}-${sectionData.section_key}`;
@@ -352,10 +352,10 @@ export async function savePageSection(
 
   await execute(
     `INSERT INTO cms_page_sections (id, page_slug, section_key, title, subtitle, content, sort_order, is_visible, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
-     ON DUPLICATE KEY UPDATE
-      title = VALUES(title), subtitle = VALUES(subtitle), content = VALUES(content),
-      sort_order = VALUES(sort_order), is_visible = VALUES(is_visible), updated_at = NOW()`,
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())
+     ON CONFLICT (page_slug, section_key) DO UPDATE SET
+      title = EXCLUDED.title, subtitle = EXCLUDED.subtitle, content = EXCLUDED.content,
+      sort_order = EXCLUDED.sort_order, is_visible = EXCLUDED.is_visible, updated_at = NOW()`,
     [
       id,
       sectionData.page_slug,
@@ -364,7 +364,7 @@ export async function savePageSection(
       sectionData.subtitle || '',
       contentStr,
       sectionData.sort_order ?? 0,
-      sectionData.is_visible !== false ? 1 : 0,
+      sectionData.is_visible !== false,
     ]
   );
 
@@ -393,28 +393,29 @@ export async function savePageSection(
 // Services CRUD (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function saveCmsService(serviceData: Partial<Service> & { title: string }, user = 'admin'): Promise<Service> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = serviceData.id || serviceData.slug || serviceData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const slug = serviceData.slug || id;
 
-  const [existing] = await query<any>('SELECT id FROM cms_services WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT id FROM cms_services WHERE id = $1', [id]);
   const isCreate = !existing;
 
   await execute(
     `INSERT INTO cms_services (
       id, number, slug, title, short_description, overview, image, image_alt,
-      sub_services, deliverables, process_steps, relevant_categories, relevant_brand_ids, sort_order, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-    ON DUPLICATE KEY UPDATE
-      number = VALUES(number), slug = VALUES(slug), title = VALUES(title),
-      short_description = VALUES(short_description), overview = VALUES(overview),
-      image = VALUES(image), image_alt = VALUES(image_alt), sub_services = VALUES(sub_services),
-      deliverables = VALUES(deliverables), process_steps = VALUES(process_steps),
-      relevant_categories = VALUES(relevant_categories), relevant_brand_ids = VALUES(relevant_brand_ids)`,
+      sub_services, deliverables, process_steps, relevant_categories, relevant_brand_ids, sort_order, is_active, updated_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14, TRUE, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      number = EXCLUDED.number, slug = EXCLUDED.slug, title = EXCLUDED.title,
+      short_description = EXCLUDED.short_description, overview = EXCLUDED.overview,
+      image = EXCLUDED.image, image_alt = EXCLUDED.image_alt, sub_services = EXCLUDED.sub_services,
+      deliverables = EXCLUDED.deliverables, process_steps = EXCLUDED.process_steps,
+      relevant_categories = EXCLUDED.relevant_categories, relevant_brand_ids = EXCLUDED.relevant_brand_ids,
+      updated_at = NOW()`,
     [
       id,
       serviceData.number || '01',
@@ -459,12 +460,12 @@ export async function saveCmsService(serviceData: Partial<Service> & { title: st
 }
 
 export async function deleteCmsService(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  await execute('DELETE FROM cms_services WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_services WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -479,28 +480,28 @@ export async function deleteCmsService(id: string, user = 'admin'): Promise<void
 // Projects CRUD (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function saveCmsProject(projectData: Partial<Project> & { title: string }, user = 'admin'): Promise<Project> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = projectData.id || projectData.slug || `proj-${projectData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const slug = projectData.slug || id;
 
-  const [existing] = await query<any>('SELECT id FROM cms_projects WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT id FROM cms_projects WHERE id = $1', [id]);
   const isCreate = !existing;
 
   await execute(
     `INSERT INTO cms_projects (
       id, slug, title, category, client_sector, location, short_description,
-      full_overview, scope_of_work, technologies_used, image, is_placeholder, is_featured, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-    ON DUPLICATE KEY UPDATE
-      slug = VALUES(slug), title = VALUES(title), category = VALUES(category),
-      client_sector = VALUES(client_sector), location = VALUES(location),
-      short_description = VALUES(short_description), full_overview = VALUES(full_overview),
-      scope_of_work = VALUES(scope_of_work), technologies_used = VALUES(technologies_used),
-      image = VALUES(image)`,
+      full_overview, scope_of_work, technologies_used, image, is_placeholder, is_featured, is_active, updated_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13, TRUE, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      slug = EXCLUDED.slug, title = EXCLUDED.title, category = EXCLUDED.category,
+      client_sector = EXCLUDED.client_sector, location = EXCLUDED.location,
+      short_description = EXCLUDED.short_description, full_overview = EXCLUDED.full_overview,
+      scope_of_work = EXCLUDED.scope_of_work, technologies_used = EXCLUDED.technologies_used,
+      image = EXCLUDED.image, updated_at = NOW()`,
     [
       id,
       slug,
@@ -513,8 +514,8 @@ export async function saveCmsProject(projectData: Partial<Project> & { title: st
       JSON.stringify(projectData.scopeOfWork || []),
       JSON.stringify(projectData.technologiesUsed || []),
       projectData.image || '/assets/Picture21.png',
-      projectData.isPlaceholder ? 1 : 0,
-      1,
+      Boolean(projectData.isPlaceholder),
+      true,
     ]
   );
 
@@ -543,12 +544,12 @@ export async function saveCmsProject(projectData: Partial<Project> & { title: st
 }
 
 export async function deleteCmsProject(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  await execute('DELETE FROM cms_projects WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_projects WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -563,20 +564,20 @@ export async function deleteCmsProject(id: string, user = 'admin'): Promise<void
 // Gallery CRUD (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function saveCmsGalleryItem(itemData: Partial<GalleryItem> & { title: string; image: string }, user = 'admin'): Promise<GalleryItem> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = itemData.id || `gal-${Date.now()}`;
-  const [existing] = await query<any>('SELECT id FROM cms_gallery WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT id FROM cms_gallery WHERE id = $1', [id]);
   const isCreate = !existing;
 
   await execute(
-    `INSERT INTO cms_gallery (id, title, category, image, description, sort_order, is_active)
-     VALUES (?, ?, ?, ?, ?, 0, 1)
-     ON DUPLICATE KEY UPDATE
-      title = VALUES(title), category = VALUES(category), image = VALUES(image), description = VALUES(description)`,
+    `INSERT INTO cms_gallery (id, title, category, image, description, sort_order, is_active, updated_at)
+     VALUES ($1, $2, $3, $4, $5, 0, TRUE, NOW())
+     ON CONFLICT (id) DO UPDATE SET
+      title = EXCLUDED.title, category = EXCLUDED.category, image = EXCLUDED.image, description = EXCLUDED.description, updated_at = NOW()`,
     [id, itemData.title, itemData.category || '', itemData.image, itemData.description || '']
   );
 
@@ -598,12 +599,12 @@ export async function saveCmsGalleryItem(itemData: Partial<GalleryItem> & { titl
 }
 
 export async function deleteCmsGalleryItem(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  await execute('DELETE FROM cms_gallery WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_gallery WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -618,23 +619,23 @@ export async function deleteCmsGalleryItem(id: string, user = 'admin'): Promise<
 // Reviews CRUD (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function saveCmsReview(reviewData: Partial<Review> & { clientName: string; quote: string }, user = 'admin'): Promise<Review> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = reviewData.id || `rev-${Date.now()}`;
-  const [existing] = await query<any>('SELECT id FROM cms_reviews WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT id FROM cms_reviews WHERE id = $1', [id]);
   const isCreate = !existing;
 
   await execute(
     `INSERT INTO cms_reviews (
-      id, client_name, client_role, company_name, industry, quote, rating, project_ref, is_approved, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
-    ON DUPLICATE KEY UPDATE
-      client_name = VALUES(client_name), client_role = VALUES(client_role),
-      company_name = VALUES(company_name), industry = VALUES(industry),
-      quote = VALUES(quote), rating = VALUES(rating), project_ref = VALUES(project_ref)`,
+      id, client_name, client_role, company_name, industry, quote, rating, project_ref, is_approved, is_active, updated_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, TRUE, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      client_name = EXCLUDED.client_name, client_role = EXCLUDED.client_role,
+      company_name = EXCLUDED.company_name, industry = EXCLUDED.industry,
+      quote = EXCLUDED.quote, rating = EXCLUDED.rating, project_ref = EXCLUDED.project_ref, updated_at = NOW()`,
     [
       id,
       reviewData.clientName,
@@ -668,12 +669,12 @@ export async function saveCmsReview(reviewData: Partial<Review> & { clientName: 
 }
 
 export async function deleteCmsReview(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  await execute('DELETE FROM cms_reviews WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_reviews WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -688,21 +689,21 @@ export async function deleteCmsReview(id: string, user = 'admin'): Promise<void>
 // FAQs CRUD (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function saveCmsFaq(faqData: Partial<CmsFaq> & { question_en: string; answer_en: string }, user = 'admin'): Promise<CmsFaq> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const id = faqData.id || `faq-${Date.now()}`;
-  const [existing] = await query<any>('SELECT id FROM cms_faqs WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT id FROM cms_faqs WHERE id = $1', [id]);
   const isCreate = !existing;
 
   await execute(
-    `INSERT INTO cms_faqs (id, category, question_en, question_ar, answer_en, answer_ar, sort_order, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE
-      category = VALUES(category), question_en = VALUES(question_en), question_ar = VALUES(question_ar),
-      answer_en = VALUES(answer_en), answer_ar = VALUES(answer_ar), sort_order = VALUES(sort_order), is_active = VALUES(is_active)`,
+    `INSERT INTO cms_faqs (id, category, question_en, question_ar, answer_en, answer_ar, sort_order, is_active, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+     ON CONFLICT (id) DO UPDATE SET
+      category = EXCLUDED.category, question_en = EXCLUDED.question_en, question_ar = EXCLUDED.question_ar,
+      answer_en = EXCLUDED.answer_en, answer_ar = EXCLUDED.answer_ar, sort_order = EXCLUDED.sort_order, is_active = EXCLUDED.is_active, updated_at = NOW()`,
     [
       id,
       faqData.category || 'General',
@@ -711,7 +712,7 @@ export async function saveCmsFaq(faqData: Partial<CmsFaq> & { question_en: strin
       faqData.answer_en,
       faqData.answer_ar || '',
       faqData.sort_order ?? 0,
-      faqData.is_active !== false ? 1 : 0,
+      faqData.is_active !== false,
     ]
   );
 
@@ -736,12 +737,12 @@ export async function saveCmsFaq(faqData: Partial<CmsFaq> & { question_en: strin
 }
 
 export async function deleteCmsFaq(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  await execute('DELETE FROM cms_faqs WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_faqs WHERE id = $1', [id]);
 
   await logAudit({
     user,
@@ -756,9 +757,9 @@ export async function deleteCmsFaq(id: string, user = 'admin'): Promise<void> {
 // Career Applications Persistence (MySQL-First, Throws on Failure)
 // ============================================================================
 export async function getCareerApplications(): Promise<CareerApplicationRecord[]> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const rows = await query<any>('SELECT * FROM cms_careers ORDER BY submitted_at DESC');
@@ -793,9 +794,9 @@ export async function recordCareerApplication(data: {
   resumeFilename?: string;
   resumePath?: string;
 }): Promise<CareerApplicationRecord> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
   const now = new Date().toISOString();
@@ -805,7 +806,7 @@ export async function recordCareerApplication(data: {
     `INSERT INTO cms_careers (
       id, name, email, phone, position, experience, notice_period,
       portfolio_url, cover_letter, resume_filename, resume_path, status, notes, submitted_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', '', NOW(), NOW())`,
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'New', '', NOW(), NOW())`,
     [
       id,
       data.name.trim(),
@@ -846,18 +847,18 @@ export async function updateCareerApplicationStatus(
   user = 'admin',
   notes?: string
 ): Promise<CareerApplicationRecord> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_careers WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_careers WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Career application "${id}" not found.`);
   }
 
   const finalNotes = notes !== undefined ? notes : existing.notes;
-  await execute('UPDATE cms_careers SET status = ?, notes = ?, updated_at = NOW() WHERE id = ?', [status, finalNotes || '', id]);
+  await execute('UPDATE cms_careers SET status = $1, notes = $2, updated_at = NOW() WHERE id = $3', [status, finalNotes || '', id]);
 
   await logAudit({
     user,
@@ -867,7 +868,7 @@ export async function updateCareerApplicationStatus(
     details: `Updated Career application status to: ${status}${notes ? ` with notes: "${notes}"` : ''}`,
   });
 
-  const [refetched] = await query<any>('SELECT * FROM cms_careers WHERE id = ?', [id]);
+  const [refetched] = await query<any>('SELECT * FROM cms_careers WHERE id = $1', [id]);
   return {
     id: refetched.id,
     name: refetched.name,
@@ -888,17 +889,17 @@ export async function updateCareerApplicationStatus(
 }
 
 export async function deleteCareerApplication(id: string, user = 'admin'): Promise<void> {
-  const connCheck = await checkMysqlConnection();
+  const connCheck = await checkPostgresConnection();
   if (!connCheck.connected) {
-    throw new Error(`MySQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
+    throw new Error(`PostgreSQL database is unavailable: ${connCheck.error || 'Connection failed'}`);
   }
 
-  const [existing] = await query<any>('SELECT * FROM cms_careers WHERE id = ?', [id]);
+  const [existing] = await query<any>('SELECT * FROM cms_careers WHERE id = $1', [id]);
   if (!existing) {
     throw new Error(`Career application "${id}" not found.`);
   }
 
-  await execute('DELETE FROM cms_careers WHERE id = ?', [id]);
+  await execute('DELETE FROM cms_careers WHERE id = $1', [id]);
 
   await logAudit({
     user,
