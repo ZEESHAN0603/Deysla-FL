@@ -83,7 +83,10 @@ export function smtpApiPlugin(): Plugin {
       });
 
       server.middlewares.use('/api/admin', (req: IncomingMessage, res: ServerResponse) => {
-        handleNodeRequest(req, res, handleAdminApiRequest);
+        const isUpload = (req.url || '').split('?')[0] === '/upload-image';
+        handleNodeRequest(req, res, handleAdminApiRequest, {
+          maxBodyBytes: isUpload ? 8 * 1024 * 1024 : 10 * 1024 * 1024,
+        });
       });
 
       server.middlewares.use('/api/contact', (req: IncomingMessage, res: ServerResponse) => {

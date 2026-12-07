@@ -24,6 +24,10 @@ app.all('/api/cms*', (req, res) => {
   handleNodeRequest(req, res, handleAdminApiRequest);
 });
 
+app.post('/api/admin/upload-image', (req, res) => {
+  handleNodeRequest(req, res, handleAdminApiRequest, { maxBodyBytes: 8 * 1024 * 1024 });
+});
+
 app.all('/api/admin*', (req, res) => {
   handleNodeRequest(req, res, handleAdminApiRequest);
 });
@@ -58,16 +62,24 @@ const legacyUploads = getLegacyUploadsDir();
 
 console.log(`[DEYSLA Storage] Uploads storage directory initialized at: "${uploadsDir}"`);
 
+const staticUploadOptions = {
+  maxAge: '7d',
+  dotfiles: 'ignore' as const,
+  setHeaders: (res: express.Response) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  },
+};
+
 // 1. Serve persistent uploads via /uploads with fallback to legacy uploads
-app.use('/uploads', express.static(uploadsDir, { maxAge: '7d' }));
+app.use('/uploads', express.static(uploadsDir, staticUploadOptions));
 if (fs.existsSync(legacyUploads)) {
-  app.use('/uploads', express.static(legacyUploads, { maxAge: '7d' }));
+  app.use('/uploads', express.static(legacyUploads, staticUploadOptions));
 }
 
 // 2. Serve legacy /assets/uploads from uploadsDir with fallback to public/assets/uploads
-app.use('/assets/uploads', express.static(uploadsDir, { maxAge: '7d' }));
+app.use('/assets/uploads', express.static(uploadsDir, staticUploadOptions));
 if (fs.existsSync(legacyUploads)) {
-  app.use('/assets/uploads', express.static(legacyUploads, { maxAge: '7d' }));
+  app.use('/assets/uploads', express.static(legacyUploads, staticUploadOptions));
 }
 
 // 3. Serve frontend static build

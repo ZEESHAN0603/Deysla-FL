@@ -25,13 +25,37 @@ GRANT ALL ON SCHEMA public TO deysla_app;
 - Keep PostgreSQL bound to `localhost` (`listen_addresses = 'localhost'` in `postgresql.conf`) and do **not** expose port `5432` publicly.
 
 ## 3. Persistent Upload Storage
-Create a dedicated directory outside the application build/dist folder:
+Create a dedicated directory outside the Git repository and application `dist/` build folder. Uploaded media is stored only on the VPS filesystem (never transferred through GitHub).
+
+Replace `<PM2_USER>` with the actual OS user running the PM2 process:
 ```bash
+# Example inspection commands to identify the PM2 service user and app directory:
+whoami
+pm2 list
+
+# Adapt <PM2_USER> to your actual PM2 process user (e.g., deysla, ubuntu, or root):
 sudo mkdir -p /var/www/deysla-uploads
-sudo chown -R $USER:$USER /var/www/deysla-uploads
+sudo chown -R <PM2_USER>:<PM2_USER> /var/www/deysla-uploads
 sudo chmod 755 /var/www/deysla-uploads
 ```
-Copy existing local uploads from `data/uploads/` to `/var/www/deysla-uploads/` and set `UPLOADS_DIR="/var/www/deysla-uploads"` in `.env`.
+Configure the VPS `.env` file (`UPLOADS_DIR` is **required** when `NODE_ENV="production"`):
+```dotenv
+NODE_ENV="production"
+UPLOADS_DIR="/var/www/deysla-uploads"
+```
+All uploaded images are served at `/uploads/<filename>.webp`.
+
+### 3.1 Migrating Existing Media to Persistent VPS Storage
+Copy any existing uploaded images from your local repository (`public/assets/uploads/` and `data/uploads/`) into `/var/www/deysla-uploads/` without overwriting existing VPS files. Adapt `<APP_DIR>` and `<PM2_USER>` to your actual deployment paths:
+```bash
+sudo mkdir -p /var/www/deysla-uploads
+sudo cp -n <APP_DIR>/public/assets/uploads/* /var/www/deysla-uploads/ 2>/dev/null || true
+sudo cp -n <APP_DIR>/data/uploads/* /var/www/deysla-uploads/ 2>/dev/null || true
+sudo chown -R <PM2_USER>:<PM2_USER> /var/www/deysla-uploads
+sudo chmod 644 /var/www/deysla-uploads/* 2>/dev/null || true
+sudo chmod 755 /var/www/deysla-uploads
+```
+> **Note:** In `NODE_ENV=production`, DEYSLA writes new uploads strictly to `UPLOADS_DIR` (`/var/www/deysla-uploads`) and does **not** mirror them into `public/assets/uploads/`. This keeps the Git working tree clean across `git pull`, `npm run build`, and `pm2 reload` restarts without re-uploading images.
 
 ## 4. Application Build, Migration & Seeding
 ```bash
@@ -77,6 +101,8 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/deysla.com/privkey.pem;
     client_max_body_size 15M;
 
+    # Express serves /uploads/ and /assets/uploads/ directly from UPLOADS_DIR
+    # with dotfiles ignored, 7-day caching, and X-Content-Type-Options: nosniff.
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
@@ -103,15 +129,45 @@ sudo ufw deny 5432/tcp
 sudo ufw enable
 ```
 
-## 8. Automated PostgreSQL Backups & Restore
-Daily cron backup (`/etc/cron.daily/deysla-pg-backup` or `crontab -e`):
-```bash
-0 2 * * * pg_dump -U deysla_app -h localhost -Fc deysla > /var/backups/deysla/deysla_$(date +\%F).dump && find /var/backups/deysla -type f -mtime +14 -delete
+## 8. Automated PostgreSQL & Media Upload Backups
+Ensure `/var/backups/deysla` exists (`sudo mkdir -p /var/backups/deysla`).
+
+**Option A — Cron schedule entries (`crontab -e`):**
+```cron
+0 2 * * * pg_dump -U deysla_app -h localhost -Fc deysla > /var/backups/deysla/deysla_$(date +\%F).dump && find /var/backups/deysla -name "deysla_*.dump" -type f -mtime +14 -delete
+15 2 * * * tar -czf /var/backups/deysla/uploads_$(date +\%F).tar.gz -C /var/www deysla-uploads && find /var/backups/deysla -name "uploads_*.tar.gz" -type f -mtime +14 -delete
 ```
+
+**Option B — Executable shell script in `/etc/cron.daily/deysla-backup` (`chmod +x`):**
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p /var/backups/deysla
+DATE_STR="$(date +%F)"
+pg_dump -U deysla_app -h localhost -Fc deysla > "/var/backups/deysla/deysla_${DATE_STR}.dump"
+tar -czf "/var/backups/deysla/uploads_${DATE_STR}.tar.gz" -C /var/www deysla-uploads
+find /var/backups/deysla -name "deysla_*.dump" -type f -mtime +14 -delete
+find /var/backups/deysla -name "uploads_*.tar.gz" -type f -mtime +14 -delete
+```
+
 Restore procedure:
 ```bash
 pg_restore -U deysla_app -h localhost -d deysla --clean --if-exists /var/backups/deysla/deysla_YYYY-MM-DD.dump
+sudo tar -xzf /var/backups/deysla/uploads_YYYY-MM-DD.tar.gz -C /var/www
+sudo chown -R <PM2_USER>:<PM2_USER> /var/www/deysla-uploads
 ```
+
+### 8.1 Safe Deployment & Restart Workflow
+Adapt `<APP_DIR>` to your actual deployment directory:
+```bash
+cd <APP_DIR>
+git pull --ff-only
+npm ci
+npm run lint
+npm run build
+pm2 reload deysla-server --update-env
+```
+Because `/var/www/deysla-uploads` lives outside `<APP_DIR>` and `dist/`, existing uploaded images remain intact across rebuilds and PM2 restarts.
 
 ## 9. NVIDIA AI Chatbot Architecture (`/api/chat`)
 - **Primary Conversational Model:** `qwen/qwen2.5-72b-instruct` (`https://integrate.api.nvidia.com/v1/chat/completions`) — bilingual EN/AR responses grounded in DEYSLA RAG context.

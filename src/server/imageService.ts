@@ -2,13 +2,39 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import sharp from "sharp";
-import { execute, checkPostgresConnection } from "./db/postgres.ts";
+import { execute, isPostgresConfigured } from "./db/postgres.ts";
 
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
+const ALLOWED_IMAGE_FORMATS = new Set([
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "svg",
+  "tiff",
+  "heif",
+]);
+
+function isProductionMode(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
+function isPathInside(targetPath: string, baseDir: string): boolean {
+  const resolvedBase = path.resolve(baseDir);
+  const resolvedTarget = path.resolve(targetPath);
+  const rel = path.relative(resolvedBase, resolvedTarget);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
 
 export function getUploadsDir(): string {
-  if (process.env.UPLOADS_DIR && process.env.UPLOADS_DIR.trim() !== "") {
-    return path.resolve(process.env.UPLOADS_DIR.trim());
+  const configured = process.env.UPLOADS_DIR?.trim();
+  if (configured && configured !== "") {
+    return path.resolve(configured);
+  }
+  if (isProductionMode()) {
+    throw new Error(
+      "UPLOADS_DIR environment variable must be set to a persistent directory outside the repository in production (e.g. UPLOADS_DIR=/var/www/deysla-uploads).",
+    );
   }
   return path.resolve(process.cwd(), "data", "uploads");
 }
@@ -22,17 +48,26 @@ export function ensureUploadsDir(): string {
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
+  try {
+    fs.accessSync(uploadsDir, fs.constants.R_OK | fs.constants.W_OK);
+  } catch (err: any) {
+    throw new Error(
+      `Uploads directory "${uploadsDir}" is not readable/writable by the application process: ${err?.message || err}`,
+    );
+  }
 
-  // Preserve and sync existing legacy uploaded files to persistent storage
   const legacyDir = getLegacyUploadsDir();
-  if (!fs.existsSync(legacyDir)) {
+  const isProd = isProductionMode();
+
+  // In local development, ensure legacy uploads dir exists for Vite static fallback
+  if (!isProd && !fs.existsSync(legacyDir)) {
     try {
       fs.mkdirSync(legacyDir, { recursive: true });
     } catch {}
   }
 
   if (legacyDir !== uploadsDir) {
-    // 1. Sync legacyDir -> uploadsDir
+    // 1. One-way sync: legacyDir -> uploadsDir (preserves tracked legacy assets in UPLOADS_DIR)
     if (fs.existsSync(legacyDir)) {
       try {
         const files = fs.readdirSync(legacyDir);
@@ -55,8 +90,9 @@ export function ensureUploadsDir(): string {
       }
     }
 
-    // 2. Sync uploadsDir -> legacyDir (ensures dev static servers find images everywhere)
-    if (fs.existsSync(uploadsDir) && fs.existsSync(legacyDir)) {
+    // 2. In non-production only, mirror uploadsDir -> legacyDir for local dev convenience.
+    // Production mode must never write uploads into the Git working tree (public/assets/uploads).
+    if (!isProd && fs.existsSync(uploadsDir) && fs.existsSync(legacyDir)) {
       try {
         const files = fs.readdirSync(uploadsDir);
         for (const file of files) {
@@ -156,70 +192,134 @@ export function validateImagePath(requestedPath: string): {
     return { valid: false, exists: false, message: "Image path is empty." };
   }
 
-  const cleanPath = requestedPath.trim();
+  const trimmed = requestedPath.trim();
+  if (!trimmed) {
+    return { valid: false, exists: false, message: "Image path is empty." };
+  }
+
+  // Reject null bytes, backslashes, Windows drive prefixes, UNC paths, and protocol URLs
+  if (
+    trimmed.includes("\0") ||
+    trimmed.includes("\\") ||
+    /^[a-zA-Z]:/.test(trimmed) ||
+    trimmed.startsWith("//") ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
+  ) {
+    return {
+      valid: false,
+      exists: false,
+      message: "Invalid or unsafe image path.",
+    };
+  }
+
+  // Decode URI components safely to catch encoded traversal such as %2e%2e or %2f
+  let cleanPath: string;
+  try {
+    cleanPath = decodeURIComponent(trimmed);
+  } catch {
+    return {
+      valid: false,
+      exists: false,
+      message: "Malformed URL encoding in image path.",
+    };
+  }
+
+  if (
+    cleanPath.includes("\0") ||
+    cleanPath.includes("\\") ||
+    cleanPath.includes("%") ||
+    cleanPath.split("/").some((segment) => segment === "..")
+  ) {
+    return {
+      valid: false,
+      exists: false,
+      message: "Path traversal detected in image path.",
+    };
+  }
+
   const uploadsDir = ensureUploadsDir();
   const legacyDir = getLegacyUploadsDir();
 
   // Allowed target paths check
   let targetAbsolutePath: string | null = null;
+  let allowedRoots: string[] = [];
 
   if (cleanPath.startsWith("/uploads/")) {
     const filename = cleanPath.replace(/^\/uploads\//, "");
+    if (!filename || filename.endsWith("/")) {
+      return { valid: false, exists: false, message: "Image filename is empty." };
+    }
     targetAbsolutePath = path.resolve(uploadsDir, filename);
-    if (!targetAbsolutePath.startsWith(uploadsDir)) {
+    if (!isPathInside(targetAbsolutePath, uploadsDir)) {
       return {
         valid: false,
         exists: false,
         message: "Path traversal detected in upload path.",
       };
     }
+    allowedRoots = [uploadsDir];
   } else if (cleanPath.startsWith("/assets/uploads/")) {
     const filename = cleanPath.replace(/^\/assets\/uploads\//, "");
-    // Check uploadsDir first, then legacyDir
+    if (!filename || filename.endsWith("/")) {
+      return { valid: false, exists: false, message: "Image filename is empty." };
+    }
     const candidateUploads = path.resolve(uploadsDir, filename);
     const candidateLegacy = path.resolve(legacyDir, filename);
-    if (fs.existsSync(candidateUploads)) {
-      targetAbsolutePath = candidateUploads;
-    } else {
-      targetAbsolutePath = candidateLegacy;
-    }
-    if (
-      !targetAbsolutePath.startsWith(uploadsDir) &&
-      !targetAbsolutePath.startsWith(legacyDir)
-    ) {
+    const uploadsInside = isPathInside(candidateUploads, uploadsDir);
+    const legacyInside = isPathInside(candidateLegacy, legacyDir);
+    if (!uploadsInside && !legacyInside) {
       return {
         valid: false,
         exists: false,
         message: "Path traversal detected.",
       };
     }
+    if (uploadsInside && fs.existsSync(candidateUploads)) {
+      targetAbsolutePath = candidateUploads;
+    } else if (legacyInside) {
+      targetAbsolutePath = candidateLegacy;
+    } else {
+      return {
+        valid: false,
+        exists: false,
+        message: "Path traversal detected.",
+      };
+    }
+    allowedRoots = [uploadsDir, legacyDir];
   } else if (cleanPath.startsWith("/assets/")) {
     const relativePart = cleanPath.replace(/^\//, "");
+    if (!relativePart || relativePart === "assets/" || relativePart.endsWith("/")) {
+      return { valid: false, exists: false, message: "Image filename is empty." };
+    }
     targetAbsolutePath = path.resolve(PUBLIC_DIR, relativePart);
-    if (!targetAbsolutePath.startsWith(PUBLIC_DIR)) {
+    if (!isPathInside(targetAbsolutePath, PUBLIC_DIR)) {
       return {
         valid: false,
         exists: false,
         message: "Path traversal detected.",
       };
     }
+    allowedRoots = [PUBLIC_DIR];
   } else {
-    // Relative or direct file path inside uploads or public
-    const candidateUploads = path.resolve(
-      uploadsDir,
-      cleanPath.replace(/^\//, ""),
-    );
-    const candidatePublic = path.resolve(
-      PUBLIC_DIR,
-      cleanPath.replace(/^\//, ""),
-    );
+    // Relative or direct file path inside uploads or public (reject leading slash like /etc/passwd)
+    if (cleanPath.startsWith("/")) {
+      return {
+        valid: false,
+        exists: false,
+        message: "Path must point to /uploads/ or /assets/.",
+      };
+    }
+    const candidateUploads = path.resolve(uploadsDir, cleanPath);
+    const candidatePublic = path.resolve(PUBLIC_DIR, cleanPath);
     if (
-      candidateUploads.startsWith(uploadsDir) &&
+      isPathInside(candidateUploads, uploadsDir) &&
       fs.existsSync(candidateUploads)
     ) {
       targetAbsolutePath = candidateUploads;
-    } else if (candidatePublic.startsWith(PUBLIC_DIR)) {
+      allowedRoots = [uploadsDir];
+    } else if (isPathInside(candidatePublic, PUBLIC_DIR)) {
       targetAbsolutePath = candidatePublic;
+      allowedRoots = [PUBLIC_DIR];
     } else {
       return {
         valid: false,
@@ -248,6 +348,40 @@ export function validateImagePath(requestedPath: string): {
     };
   }
 
+  // Symlink escape protection: verify resolved realpath stays inside an allowed root
+  try {
+    const realTarget = fs.realpathSync(targetAbsolutePath);
+    const stat = fs.statSync(realTarget);
+    if (!stat.isFile()) {
+      return {
+        valid: false,
+        exists: false,
+        message: "Target path is not a regular file.",
+      };
+    }
+    const insideAllowedRoot = allowedRoots.some((root) => {
+      try {
+        return isPathInside(realTarget, fs.realpathSync(root));
+      } catch {
+        return false;
+      }
+    });
+    if (!insideAllowedRoot) {
+      return {
+        valid: false,
+        exists: false,
+        message: "Symlink escape detected outside allowed directory.",
+      };
+    }
+    targetAbsolutePath = realTarget;
+  } catch {
+    return {
+      valid: false,
+      exists: false,
+      message: `Unable to verify file on storage at "${requestedPath}".`,
+    };
+  }
+
   return {
     valid: true,
     exists: true,
@@ -256,24 +390,90 @@ export function validateImagePath(requestedPath: string): {
   };
 }
 
+export interface UploadImageDeps {
+  executeFn?: typeof execute;
+  isPgConfiguredFn?: typeof isPostgresConfigured;
+  writeWebpFn?: (buffer: Buffer, destPath: string) => Promise<unknown>;
+  promoteTempFileFn?: (tempPath: string, destPath: string) => void;
+}
+
+function defaultPromoteTempFile(tempPath: string, destPath: string): void {
+  try {
+    // Atomic non-overwriting hard link (throws EEXIST on both Windows and POSIX if destPath exists)
+    fs.linkSync(tempPath, destPath);
+  } catch (err: any) {
+    if (err?.code === "EXDEV" || err?.code === "EPERM" || err?.code === "ENOTSUP") {
+      fs.copyFileSync(tempPath, destPath, fs.constants.COPYFILE_EXCL);
+    } else {
+      throw err;
+    }
+  }
+}
+
 export async function processAndSaveImageUpload(
   imageBase64: string,
   preferredName?: string,
+  deps?: UploadImageDeps,
 ): Promise<{ success: boolean; url?: string; error?: string }> {
+  const executeFn = deps?.executeFn ?? execute;
+  const isPgConfiguredFn = deps?.isPgConfiguredFn ?? isPostgresConfigured;
+  const writeWebpFn =
+    deps?.writeWebpFn ??
+    ((buf: Buffer, destPath: string) =>
+      sharp(buf).webp({ quality: 90, effort: 4 }).toFile(destPath));
+  const promoteTempFileFn = deps?.promoteTempFileFn ?? defaultPromoteTempFile;
+
+  let tempFilePath: string | null = null;
   let targetFilePath: string | null = null;
-  let filename: string | null = null;
+  let finalFileCreated = false;
+  let mirroredLegacyPath: string | null = null;
   try {
+    if (!imageBase64 || typeof imageBase64 !== "string") {
+      return { success: false, error: "Image base64 data is required." };
+    }
+
+    const trimmedInput = imageBase64.trim();
+    if (trimmedInput.startsWith("data:")) {
+      const validDataUri = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml|tiff|heif|heic|avif);base64,/i.test(
+        trimmedInput,
+      );
+      if (!validDataUri) {
+        return {
+          success: false,
+          error: "Unsupported or invalid image MIME type.",
+        };
+      }
+    }
+
     const uploadsDir = ensureUploadsDir();
 
-    // 1. Sanitize base64
-    const base64Data = imageBase64.replace(
-      /^data:image\/[a-zA-Z+.-]+;base64,/,
-      "",
-    );
+    // 1. Sanitize base64, validate strict syntax, and enforce max size before decoding
+    const base64Data = trimmedInput
+      .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/i, "")
+      .replace(/[\r\n]/g, "");
+
+    if (
+      !base64Data ||
+      base64Data.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(base64Data)
+    ) {
+      return {
+        success: false,
+        error: "Invalid base64 image encoding.",
+      };
+    }
+
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (base64Data.length > Math.ceil((MAX_SIZE * 4) / 3) + 64) {
+      return {
+        success: false,
+        error: "File size exceeds maximum allowed limit of 5MB.",
+      };
+    }
+
     const buffer = Buffer.from(base64Data, "base64");
 
-    // 2. Validate max file size (5MB)
-    const MAX_SIZE = 5 * 1024 * 1024;
+    // 2. Validate decoded buffer size (5MB max)
     if (buffer.length > MAX_SIZE) {
       return {
         success: false,
@@ -289,7 +489,7 @@ export async function processAndSaveImageUpload(
     let metadata: any;
     try {
       metadata = await sharp(buffer).metadata();
-      if (!metadata.format) {
+      if (!metadata.format || !ALLOWED_IMAGE_FORMATS.has(metadata.format)) {
         return {
           success: false,
           error: "Invalid or unsupported image format.",
@@ -302,7 +502,7 @@ export async function processAndSaveImageUpload(
       };
     }
 
-    // 4. Generate unique, collision-resistant filename
+    // 4. Convert to high-quality optimized WebP in a unique temp file inside uploadsDir
     const cleanPrefix = preferredName
       ? preferredName
           .toLowerCase()
@@ -312,21 +512,63 @@ export async function processAndSaveImageUpload(
       : "upload";
 
     const timestamp = Date.now();
-    const randomHex = crypto.randomBytes(4).toString("hex");
-    filename = `${cleanPrefix || "upload"}-${timestamp}-${randomHex}.webp`;
-    targetFilePath = path.join(uploadsDir, filename);
+    tempFilePath = path.join(
+      uploadsDir,
+      `.tmp-${timestamp}-${crypto.randomBytes(6).toString("hex")}.webp`,
+    );
 
-    // 5. Convert to high-quality optimized WebP
-    await sharp(buffer).webp({ quality: 90, effort: 4 }).toFile(targetFilePath);
+    await writeWebpFn(buffer, tempFilePath);
+
+    // 5. Promote temp file to a unique, non-overwriting final filename
+    let randomHex = crypto.randomBytes(4).toString("hex");
+    let filename = `${cleanPrefix || "upload"}-${timestamp}-${randomHex}.webp`;
+    let promoted = false;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) {
+        randomHex = crypto.randomBytes(4).toString("hex");
+        filename = `${cleanPrefix || "upload"}-${timestamp}-${randomHex}.webp`;
+      }
+      const candidatePath = path.join(uploadsDir, filename);
+      try {
+        promoteTempFileFn(tempFilePath, candidatePath);
+        targetFilePath = candidatePath;
+        finalFileCreated = true;
+        promoted = true;
+        break;
+      } catch (promoteErr: any) {
+        if (promoteErr?.code === "EEXIST") {
+          continue;
+        }
+        throw promoteErr;
+      }
+    }
+
+    if (!promoted || !targetFilePath) {
+      return {
+        success: false,
+        error: "Unable to allocate unique filename for upload.",
+      };
+    }
+
+    // Remove temporary file after successful promotion
+    if (fs.existsSync(tempFilePath)) {
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch {}
+    }
+    tempFilePath = null;
 
     const stat = fs.statSync(targetFilePath);
     const publicUrl = `/uploads/${filename}`;
 
-    // Also mirror to legacy uploads directory if present and different
+    // Mirror to legacy uploads directory ONLY in non-production local dev
     const legacyDir = getLegacyUploadsDir();
-    if (legacyDir !== uploadsDir && fs.existsSync(legacyDir)) {
+    if (!isProductionMode() && legacyDir !== uploadsDir && fs.existsSync(legacyDir)) {
       try {
-        fs.copyFileSync(targetFilePath, path.join(legacyDir, filename));
+        const candidateMirror = path.join(legacyDir, filename);
+        fs.copyFileSync(targetFilePath, candidateMirror);
+        mirroredLegacyPath = candidateMirror;
       } catch (copyErr) {
         console.warn(
           "[DEYSLA ImageService] Note mirroring to legacy uploads:",
@@ -336,27 +578,43 @@ export async function processAndSaveImageUpload(
     }
 
     // 6. Record upload in PostgreSQL cms_media table
-    const connCheck = await checkPostgresConnection();
-    if (connCheck.connected) {
+    // In production or whenever PostgreSQL is configured, DB persistence is mandatory.
+    if (isPgConfiguredFn() || isProductionMode()) {
+      if (!isPgConfiguredFn()) {
+        if (finalFileCreated && targetFilePath && fs.existsSync(targetFilePath)) {
+          try {
+            fs.unlinkSync(targetFilePath);
+          } catch {}
+        }
+        if (mirroredLegacyPath && fs.existsSync(mirroredLegacyPath)) {
+          try {
+            fs.unlinkSync(mirroredLegacyPath);
+          } catch {}
+        }
+        return {
+          success: false,
+          error: "PostgreSQL is not configured; cannot persist upload metadata.",
+        };
+      }
+
       try {
         const mediaId = `media-${timestamp}-${randomHex}`;
-        await execute(
+        await executeFn(
           `INSERT INTO cms_media (id, filename, public_url, folder, size_bytes, mime_type, uploaded_at)
            VALUES ($1, $2, $3, 'uploads', $4, 'image/webp', NOW())`,
           [mediaId, filename, publicUrl, stat.size],
         );
       } catch (dbErr: any) {
-        // Rollback saved file if database logging fails
-        if (targetFilePath && fs.existsSync(targetFilePath)) {
-          fs.unlinkSync(targetFilePath);
+        // Rollback newly written file if database logging fails (never delete pre-existing files)
+        if (finalFileCreated && targetFilePath && fs.existsSync(targetFilePath)) {
+          try {
+            fs.unlinkSync(targetFilePath);
+          } catch {}
         }
-        if (legacyDir !== uploadsDir) {
-          const legacyFile = path.join(legacyDir, filename);
-          if (fs.existsSync(legacyFile)) {
-            try {
-              fs.unlinkSync(legacyFile);
-            } catch {}
-          }
+        if (mirroredLegacyPath && fs.existsSync(mirroredLegacyPath)) {
+          try {
+            fs.unlinkSync(mirroredLegacyPath);
+          } catch {}
         }
         return {
           success: false,
@@ -367,19 +625,20 @@ export async function processAndSaveImageUpload(
 
     return { success: true, url: publicUrl };
   } catch (err: any) {
-    if (targetFilePath && fs.existsSync(targetFilePath)) {
+    if (tempFilePath && fs.existsSync(tempFilePath)) {
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch {}
+    }
+    if (finalFileCreated && targetFilePath && fs.existsSync(targetFilePath)) {
       try {
         fs.unlinkSync(targetFilePath);
       } catch {}
     }
-    const legacyDir = getLegacyUploadsDir();
-    if (legacyDir && filename) {
-      const legacyFile = path.join(legacyDir, filename);
-      if (fs.existsSync(legacyFile)) {
-        try {
-          fs.unlinkSync(legacyFile);
-        } catch {}
-      }
+    if (mirroredLegacyPath && fs.existsSync(mirroredLegacyPath)) {
+      try {
+        fs.unlinkSync(mirroredLegacyPath);
+      } catch {}
     }
     console.error(
       "[DEYSLA ImageService] Error in processAndSaveImageUpload:",
