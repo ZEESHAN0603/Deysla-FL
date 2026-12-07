@@ -46,10 +46,11 @@ async function runTests() {
   }
 
   // 1. Connection & Initial Health
-  console.log('--- Test Group 1: MySQL Connectivity & Health ---');
+  console.log('--- Test Group 1: PostgreSQL Connectivity & Health ---');
   const connCheck = await checkPostgresConnection(true);
   assert(connCheck.connected === true, 'PostgreSQL connection is active and healthy', connCheck.error || '');
-  assert(connCheck.dbName === 'u157314465_DEYSLA', 'Connected to target database u157314465_DEYSLA');
+  const expectedDb = process.env.DB_NAME || 'deysla';
+  assert(connCheck.dbName === expectedDb, `Connected to target database ${expectedDb}`);
 
   // 2. Catalog & Products CRUD
   console.log('\n--- Test Group 2: Product Lifecycle in MySQL ---');

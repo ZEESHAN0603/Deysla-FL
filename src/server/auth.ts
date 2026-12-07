@@ -6,16 +6,32 @@ interface TokenPayload {
   nonce: string;
 }
 
+let devEphemeralSecret: string | null = null;
+
 function getSecret(): string {
-  return process.env.ADMIN_JWT_SECRET || 'deysla-secure-admin-secret-key-2026-prod';
+  const configured = process.env.ADMIN_JWT_SECRET?.trim();
+  if (configured) {
+    return configured;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('ADMIN_JWT_SECRET environment variable must be configured in production.');
+  }
+
+  if (!devEphemeralSecret) {
+    devEphemeralSecret = crypto.randomBytes(32).toString('hex');
+    console.warn('[DEYSLA Auth] ADMIN_JWT_SECRET not set; using ephemeral per-process secret for local development.');
+  }
+  return devEphemeralSecret;
 }
 
 function getExpectedUsername(): string {
-  return process.env.ADMIN_USERNAME || 'admin';
+  return process.env.ADMIN_USERNAME?.trim() || 'admin';
 }
 
-function getExpectedPassword(): string {
-  return process.env.ADMIN_PASSWORD || 'deyslaAdmin2026!';
+function getExpectedPassword(): string | null {
+  const configured = process.env.ADMIN_PASSWORD;
+  return configured && configured.trim() !== '' ? configured : null;
 }
 
 export function generateToken(username: string): string {
@@ -78,6 +94,13 @@ export function authenticateAdminCredentials(
 ): { success: boolean; token?: string; error?: string } {
   const expectedUser = getExpectedUsername();
   const expectedPass = getExpectedPassword();
+
+  if (!expectedPass) {
+    return {
+      success: false,
+      error: 'Admin credentials are not configured on the server (ADMIN_PASSWORD required).',
+    };
+  }
 
   const userBuffer = Buffer.from(user || '');
   const expectedUserBuffer = Buffer.from(expectedUser);

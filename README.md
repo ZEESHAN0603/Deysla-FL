@@ -363,17 +363,17 @@ All backend endpoints are available during both local development (`npm run dev`
 ## 11. Database Setup, Migrations & Seeding
 
 ### 11.1 Target Database
-- **Hostinger MySQL Database**: `u157314465_DEYSLA`
-- **WordPress Isolation**: The pre-existing WordPress database `u157314465_UmYLY` is completely isolated and untouched.
+- **Hostinger VPS PostgreSQL Database**: `deysla` (role `deysla_app`)
+- **WordPress Isolation**: Any existing WordPress site/database on separate hosting remains completely isolated and untouched.
 
 ### 11.2 Executing Migrations
-To create the 17 InnoDB tables with proper indexes and UTF8MB4 charset:
+To create the 22 PostgreSQL tables (19 CMS + 3 AI/RAG) with proper indexes, `JSONB` columns, and `TIMESTAMPTZ` timestamps:
 ```bash
 npm run db:migrate
 ```
 
 ### 11.3 Idempotent Data Seeding
-To populate MySQL with the complete catalog and CMS content:
+To populate PostgreSQL with the complete catalog and recoverable CMS content:
 ```bash
 npm run db:seed
 ```
