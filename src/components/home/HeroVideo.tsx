@@ -30,6 +30,10 @@ export const HeroVideo: React.FC = () => {
           <img
             src="/videos/deysla-hero-poster.jpg"
             alt="DEYSLA Enterprise Infrastructure"
+            width={1920}
+            height={1080}
+            loading="eager"
+            fetchPriority="high"
             className="w-full h-full object-cover"
           />
         </video>
@@ -61,18 +65,6 @@ export const HeroVideo: React.FC = () => {
 
         {/* IT Infrastructure Floating Telemetry & Circuit Precision Markers */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
-          {/* Top Start IT Data Node Telemetry */}
-          <div className="absolute top-4 start-6 hidden lg:flex items-center gap-2 text-[10px] font-mono tracking-wider text-cyan-400/70 uppercase isolate-ltr">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-            <span>SYS_NODE // RIYADH_PRIMARY · 99.999% SLA UPTIME</span>
-          </div>
-
-          {/* Top End Enterprise Fiber Backbone */}
-          <div className="absolute top-4 end-6 hidden lg:flex items-center gap-2 text-[10px] font-mono tracking-wider text-cyan-400/70 uppercase isolate-ltr">
-            <span>FIBER_MESH: 100G CLOUD BACKBONE</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-          </div>
-
           {/* Precision Architectural Framing Crosshairs */}
           <div className="absolute top-1/4 start-8 hidden md:block w-3 h-3 border-t border-s border-cyan-400/30" />
           <div className="absolute top-1/4 end-8 hidden md:block w-3 h-3 border-t border-e border-cyan-400/30" />

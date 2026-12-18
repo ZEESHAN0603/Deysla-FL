@@ -76,14 +76,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         document.documentElement.classList.add('ltr');
         document.documentElement.classList.remove('rtl');
       }
-
-      // Update meta title and description for SEO
-      const dict = TRANSLATIONS[language];
-      document.title = dict.meta.siteTitle;
-      const metaDesc = document.querySelector('meta[name="description"]');
-      if (metaDesc) {
-        metaDesc.setAttribute('content', dict.meta.siteDescription);
-      }
     }
   }, [language, dir, isRTL]);
 

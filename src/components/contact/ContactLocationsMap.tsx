@@ -1,6 +1,28 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Component, type ErrorInfo, type ReactNode } from "react";
 import { APIProvider, Map, AdvancedMarker, Pin, InfoWindow, useMap } from "@vis.gl/react-google-maps";
 import { MapPin, Phone, Mail, Clock, ExternalLink, Navigation, Building2, Globe2, Compass } from "lucide-react";
+
+class MapErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode; onError?: () => void },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    this.props.onError?.();
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
 
 export interface HubLocation {
   id: string;
@@ -74,11 +96,14 @@ export const HUB_LOCATIONS: HubLocation[] = [
   },
 ];
 
-// Helper camera controller to smoothly pan/zoom when location changes
-const MapCameraController: React.FC<{
-  targetLocation: HubLocation | null;
+// Helper camera controller & markers/infoWindow guarded by actual map instance
+const MapContent: React.FC<{
+  selectedHub: HubLocation;
   overviewMode: boolean;
-}> = ({ targetLocation, overviewMode }) => {
+  activeInfoWindow: HubLocation | null;
+  onSelectMarker: (loc: HubLocation) => void;
+  onCloseInfoWindow: () => void;
+}> = ({ selectedHub, overviewMode, activeInfoWindow, onSelectMarker, onCloseInfoWindow }) => {
   const map = useMap();
 
   useEffect(() => {
@@ -88,18 +113,198 @@ const MapCameraController: React.FC<{
       // Middle East region overview covering both Dammam and Bahrain
       map.panTo({ lat: 26.32, lng: 50.38 });
       map.setZoom(9);
-    } else if (targetLocation) {
-      map.panTo(targetLocation.coords);
-      map.setZoom(targetLocation.zoom);
+    } else if (selectedHub) {
+      map.panTo(selectedHub.coords);
+      map.setZoom(selectedHub.zoom);
     }
-  }, [map, targetLocation, overviewMode]);
+  }, [map, selectedHub, overviewMode]);
 
-  return null;
+  if (!map) return null;
+
+  return (
+    <>
+      {HUB_LOCATIONS.map((loc) => {
+        const isLocSelected = !overviewMode && selectedHub.id === loc.id;
+        return (
+          <AdvancedMarker
+            key={loc.id}
+            position={loc.coords}
+            title={loc.name}
+            onClick={() => onSelectMarker(loc)}
+          >
+            <Pin
+              background={isLocSelected ? "#000000" : "#525252"}
+              borderColor="#ffffff"
+              glyphColor="#ffffff"
+              scale={isLocSelected ? 1.25 : 1.0}
+            />
+          </AdvancedMarker>
+        );
+      })}
+
+      {activeInfoWindow && (
+        <InfoWindow
+          position={activeInfoWindow.coords}
+          onCloseClick={onCloseInfoWindow}
+          headerContent={
+            <div className="text-xs font-bold text-neutral-900 flex items-center gap-1.5 pr-2">
+              <Building2 className="w-3.5 h-3.5 text-black" />
+              <span>{activeInfoWindow.name}</span>
+            </div>
+          }
+        >
+          <div className="p-1 space-y-2 text-xs text-neutral-800 max-w-xs">
+            <div className="flex items-start gap-1 text-[11px] text-neutral-600">
+              <MapPin className="w-3.5 h-3.5 text-black shrink-0 mt-0.5" />
+              <span>{activeInfoWindow.address}</span>
+            </div>
+            <div className="text-[11px] text-neutral-600">
+              <span className="font-semibold text-neutral-900">Hours: </span>
+              <span>{activeInfoWindow.hours}</span>
+            </div>
+            <div className="text-[11px] text-neutral-600">
+              <span className="font-semibold text-neutral-900">Phone: </span>
+              <a
+                href={`tel:${activeInfoWindow.phoneRaw}`}
+                className="font-mono text-black font-semibold hover:underline"
+              >
+                {activeInfoWindow.phone}
+              </a>
+            </div>
+            <div className="pt-2 border-t border-neutral-200 flex items-center justify-between">
+              <a
+                href={activeInfoWindow.googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-black hover:underline"
+              >
+                <span>Open Google Maps</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href={`mailto:${activeInfoWindow.email}`}
+                className="inline-flex items-center gap-1 text-xs text-neutral-600 hover:text-black"
+              >
+                <Mail className="w-3 h-3" />
+                <span>Email</span>
+              </a>
+            </div>
+          </div>
+        </InfoWindow>
+      )}
+    </>
+  );
 };
 
+// Isolated map canvas so MapErrorBoundary sits ABOVE any unmount cleanup errors
+const GoogleMapCanvas: React.FC<{
+  apiKey: string;
+  selectedHub: HubLocation;
+  isOverviewMode: boolean;
+  activeInfoWindow: HubLocation | null;
+  onSelectMarker: (loc: HubLocation) => void;
+  onCloseInfoWindow: () => void;
+  fallbackView: ReactNode;
+}> = ({
+  apiKey,
+  selectedHub,
+  isOverviewMode,
+  activeInfoWindow,
+  onSelectMarker,
+  onCloseInfoWindow,
+  fallbackView,
+}) => {
+  const [mapError, setMapError] = useState(false);
+
+  useEffect(() => {
+    const handleMapError = () => setMapError(true);
+    const handleWindowError = (event: ErrorEvent) => {
+      const msg = event.message || "";
+      const file = event.filename || "";
+      if (
+        file.includes("maps.googleapis.com") ||
+        msg.includes("reading 'keys'") ||
+        msg.includes("reading 'getRootNode'") ||
+        msg.includes("InvalidKeyMapError")
+      ) {
+        event.preventDefault();
+        setMapError(true);
+      }
+    };
+
+    window.addEventListener("gmp-map-error", handleMapError);
+    window.addEventListener("gmp-quota-exceeded", handleMapError);
+    window.addEventListener("error", handleWindowError);
+    return () => {
+      window.removeEventListener("gmp-map-error", handleMapError);
+      window.removeEventListener("gmp-quota-exceeded", handleMapError);
+      window.removeEventListener("error", handleWindowError);
+    };
+  }, []);
+
+  if (mapError) {
+    return <>{fallbackView}</>;
+  }
+
+  return (
+    <APIProvider apiKey={apiKey} onError={() => setMapError(true)}>
+      {/* Floating Map Status Overlay */}
+      <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-10 pointer-events-none max-w-[calc(100%-20px)]">
+        <div className="pointer-events-auto bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-md px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ff8c3a]"></span>
+          </span>
+          <span className="font-bold text-neutral-900 truncate">
+            {isOverviewMode ? "Regional View (GCC)" : selectedHub.name}
+          </span>
+          <span className="text-neutral-400 hidden sm:inline">|</span>
+          <span className="hidden sm:inline text-[11px] font-mono text-neutral-600">
+            {isOverviewMode
+              ? "Dammam & Bahrain"
+              : `${selectedHub.coords.lat.toFixed(4)}° N, ${selectedHub.coords.lng.toFixed(4)}° E`}
+          </span>
+        </div>
+      </div>
+
+      <Map
+        mapId="DEMO_MAP_ID"
+        defaultCenter={HUB_LOCATIONS[0].coords}
+        defaultZoom={14}
+        gestureHandling="greedy"
+        disableDefaultUI={false}
+        fullscreenControl={true}
+        streetViewControl={false}
+        mapTypeControl={false}
+        zoomControl={true}
+        className="w-full h-full"
+        internalUsageAttributionIds={["gmp_mcp_codeassist_v1_aistudio"]}
+      >
+        <MapContent
+          selectedHub={selectedHub}
+          overviewMode={isOverviewMode}
+          activeInfoWindow={activeInfoWindow}
+          onSelectMarker={onSelectMarker}
+          onCloseInfoWindow={onCloseInfoWindow}
+        />
+      </Map>
+    </APIProvider>
+  );
+};
+
+function getValidGoogleMapsApiKey(rawValue: unknown): string {
+  if (typeof rawValue !== "string") return "";
+  const trimmed = rawValue.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) return "";
+  // Real Google Maps Platform browser API keys start with "AIza" (typically 39 chars).
+  // Reject placeholders (e.g. YOUR_GOOGLE_MAP_API_KEY, MY_GOOGLE_MAPS_API_KEY) and invalid tokens.
+  if (!/^AIza[0-9A-Za-z_-]{30,}$/.test(trimmed)) {
+    return "";
+  }
+  return trimmed;
+}
+
 export const ContactLocationsMap: React.FC = () => {
-  const rawKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
-  const apiKey = rawKey && rawKey !== "MY_GOOGLE_MAPS_API_KEY" ? rawKey : "";
+  const apiKey = getValidGoogleMapsApiKey(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
   const [selectedHub, setSelectedHub] = useState<HubLocation>(HUB_LOCATIONS[0]);
   const [activeInfoWindow, setActiveInfoWindow] = useState<HubLocation | null>(HUB_LOCATIONS[0]);
   const [isOverviewMode, setIsOverviewMode] = useState<boolean>(false);
@@ -242,140 +447,48 @@ export const ContactLocationsMap: React.FC = () => {
         {/* Right Column: Google Maps Container (7 cols) */}
         <div className="lg:col-span-7">
           <div className="w-full h-[340px] sm:h-[420px] lg:h-[460px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm relative flex flex-col">
-            {apiKey ? (
-              <APIProvider apiKey={apiKey}>
-                {/* Floating Map Status Overlay */}
-                <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-10 pointer-events-none max-w-[calc(100%-20px)]">
-                  <div className="pointer-events-auto bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-md px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ff8c3a]"></span>
-                    </span>
-                    <span className="font-bold text-neutral-900 truncate">
-                      {isOverviewMode ? "Regional View (GCC)" : selectedHub.name}
-                    </span>
-                    <span className="text-neutral-400 hidden sm:inline">|</span>
-                    <span className="hidden sm:inline text-[11px] font-mono text-neutral-600">
-                      {isOverviewMode
-                        ? "Dammam & Bahrain"
-                        : `${selectedHub.coords.lat.toFixed(4)}° N, ${selectedHub.coords.lng.toFixed(4)}° E`}
-                    </span>
-                  </div>
+            {(() => {
+              const fallbackView = (
+                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-white/95 text-slate-900 border border-orange-200/60">
+                  <MapPin className="w-10 h-10 text-[#ff8c3a] mb-3" />
+                  <h3 className="text-base font-bold mb-1">DEYSLA Facilities Location Map</h3>
+                  <p className="text-xs text-slate-600 max-w-md mb-4">
+                    Explore our verified regional hubs in Dammam (Saudi Arabia), BIW Business Park (Bahrain), and Charleston (USA).
+                  </p>
+                  <a
+                    href={selectedHub.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 theme-button-primary text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <span>Open {selectedHub.region} Location in Google Maps</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
                 </div>
+              );
 
-                <Map
-                  mapId="DEMO_MAP_ID"
-                  defaultCenter={HUB_LOCATIONS[0].coords}
-                  defaultZoom={14}
-                  gestureHandling="greedy"
-                  disableDefaultUI={false}
-                  fullscreenControl={true}
-                  streetViewControl={false}
-                  mapTypeControl={false}
-                  zoomControl={true}
-                  className="w-full h-full"
-                  internalUsageAttributionIds={["gmp_mcp_codeassist_v1_aistudio"]}
-                >
-                  <MapCameraController
-                    targetLocation={selectedHub}
-                    overviewMode={isOverviewMode}
+              if (!apiKey) {
+                return fallbackView;
+              }
+
+              return (
+                <MapErrorBoundary fallback={fallbackView}>
+                  <GoogleMapCanvas
+                    apiKey={apiKey}
+                    selectedHub={selectedHub}
+                    isOverviewMode={isOverviewMode}
+                    activeInfoWindow={activeInfoWindow}
+                    onSelectMarker={(loc) => {
+                      setSelectedHub(loc);
+                      setActiveInfoWindow(loc);
+                      setIsOverviewMode(false);
+                    }}
+                    onCloseInfoWindow={() => setActiveInfoWindow(null)}
+                    fallbackView={fallbackView}
                   />
-
-                  {/* Render Markers for all locations */}
-                  {HUB_LOCATIONS.map((loc) => {
-                    const isLocSelected = !isOverviewMode && selectedHub.id === loc.id;
-                    return (
-                      <AdvancedMarker
-                        key={loc.id}
-                        position={loc.coords}
-                        title={loc.name}
-                        onClick={() => {
-                          setSelectedHub(loc);
-                          setActiveInfoWindow(loc);
-                          setIsOverviewMode(false);
-                        }}
-                      >
-                        <Pin
-                          background={isLocSelected ? "#000000" : "#525252"}
-                          borderColor="#ffffff"
-                          glyphColor="#ffffff"
-                          scale={isLocSelected ? 1.25 : 1.0}
-                        />
-                      </AdvancedMarker>
-                    );
-                  })}
-
-                  {/* Interactive Info Window */}
-                  {activeInfoWindow && (
-                    <InfoWindow
-                      position={activeInfoWindow.coords}
-                      onCloseClick={() => setActiveInfoWindow(null)}
-                      headerContent={
-                        <div className="text-xs font-bold text-neutral-900 flex items-center gap-1.5 pr-2">
-                          <Building2 className="w-3.5 h-3.5 text-black" />
-                          <span>{activeInfoWindow.name}</span>
-                        </div>
-                      }
-                    >
-                      <div className="p-1 space-y-2 text-xs text-neutral-800 max-w-xs">
-                        <div className="flex items-start gap-1 text-[11px] text-neutral-600">
-                          <MapPin className="w-3.5 h-3.5 text-black shrink-0 mt-0.5" />
-                          <span>{activeInfoWindow.address}</span>
-                        </div>
-                        <div className="text-[11px] text-neutral-600">
-                          <span className="font-semibold text-neutral-900">Hours: </span>
-                          <span>{activeInfoWindow.hours}</span>
-                        </div>
-                        <div className="text-[11px] text-neutral-600">
-                          <span className="font-semibold text-neutral-900">Phone: </span>
-                          <a
-                            href={`tel:${activeInfoWindow.phoneRaw}`}
-                            className="font-mono text-black font-semibold hover:underline"
-                          >
-                            {activeInfoWindow.phone}
-                          </a>
-                        </div>
-                        <div className="pt-2 border-t border-neutral-200 flex items-center justify-between">
-                          <a
-                            href={activeInfoWindow.googleMapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-bold text-black hover:underline"
-                          >
-                            <span>Open Google Maps</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                          <a
-                            href={`mailto:${activeInfoWindow.email}`}
-                            className="inline-flex items-center gap-1 text-xs text-neutral-600 hover:text-black"
-                          >
-                            <Mail className="w-3 h-3" />
-                            <span>Email</span>
-                          </a>
-                        </div>
-                      </div>
-                    </InfoWindow>
-                  )}
-                </Map>
-              </APIProvider>
-            ) : (
-              /* Fallback view if API key is not present */
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-white/95 text-slate-900 border border-orange-200/60">
-                <MapPin className="w-10 h-10 text-[#ff8c3a] mb-3 animate-pulse" />
-                <h3 className="text-base font-bold mb-1">DEYSLA Facilities Location Map</h3>
-                <p className="text-xs text-slate-600 max-w-md mb-4">
-                  Explore our verified regional hubs in Dammam (Saudi Arabia), BIW Business Park (Bahrain), and Charleston (USA).
-                </p>
-                <a
-                  href={selectedHub.googleMapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 theme-button-primary text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 shadow-sm"
-                >
-                  <span>Open {selectedHub.region} Location in Google Maps</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            )}
+                </MapErrorBoundary>
+              );
+            })()}
           </div>
         </div>
       </div>

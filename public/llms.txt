@@ -1,0 +1,55 @@
+# DEYSLA IT Solutions
+
+> Enterprise technology distributor, systems integrator, and ELV infrastructure partner operating across Saudi Arabia, Bahrain, and the United States with over 15 years of industry experience and 500+ enterprise deployments.
+
+## Company Overview
+
+DEYSLA IT Solutions supplies enterprise IT hardware, structured cabling, fiber optic systems, cybersecurity appliances, IP communications, and turnkey systems integration for commercial and industrial sectors including construction, engineering, oil & gas, energy, hospitality, transportation, retail, logistics, healthcare, and education.
+
+- **Website**: https://deysla.com/en
+- **Arabic Website**: https://deysla.com/ar
+- **Authorized Tier-1 OEM Partners**: Cisco, Fortinet, CommScope, Corning, Panduit, Dell, Aruba, Schneider Electric, Hikvision, Grandstream, Vertiv, Eaton, HP, Lenovo
+
+## Regional Offices & Contact
+
+- **Saudi Arabia (HQ)**: Al Khalidiya District, Dammam 32223, Eastern Province, Saudi Arabia | Phone: +966-544-553-670 | Sales Email: enquiry-sa@deysla.com
+- **Bahrain**: Manama, Kingdom of Bahrain | Phone: +973-33999611 | Email: enquiry-bh@deysla.com
+- **United States**: Philadelphia, USA | Phone: +1-215-827-7344 | Partnerships Email: enquiry-us@deysla.com
+- **General Inquiries**: info@deysla.com
+
+## Core Pages
+
+- [English Homepage](https://deysla.com/en): Enterprise technology infrastructure overview
+- [Arabic Homepage](https://deysla.com/ar): البنية التحتية لتقنية المعلومات والشبكات
+- [About DEYSLA](https://deysla.com/en/about): Company profile, experience, and regional presence
+- [Services](https://deysla.com/en/services): Full portfolio of 10 enterprise engineering practices
+- [Products Catalog](https://deysla.com/en/products): Enterprise hardware and ELV product categories
+- [Brands](https://deysla.com/en/brands): Authorized OEM technology partners
+- [Projects](https://deysla.com/en/projects): Enterprise infrastructure case studies
+- [Gallery](https://deysla.com/en/gallery): Field installations and deployment showcase
+- [Careers](https://deysla.com/en/careers): Engineering and business opportunities
+- [Contact](https://deysla.com/en/contact): Regional office locations and RFQ contact
+
+## Enterprise Services
+
+- [Cyber Security](https://deysla.com/en/services/cyber-security): Firewalls, zero-trust network access, endpoint protection, and NCA ECC-1 alignment
+- [Security Systems](https://deysla.com/en/services/security-systems): Enterprise CCTV, access control, ANPR, and physical security integration
+- [Data Migration](https://deysla.com/en/services/data-migration): Zero-downtime enterprise storage and workload migration
+- [VoIP Communications](https://deysla.com/en/services/voip-communications): IP PBX, unified communications, and enterprise voice networks
+- [IT Infrastructure](https://deysla.com/en/services/it-infrastructure): Data center racks, structured cabling, fiber optics, and core switching
+- [ERPNext Solutions](https://deysla.com/en/services/erpnext-solutions): Enterprise resource planning implementation and customization
+- [Cloud Solutions](https://deysla.com/en/services/cloud-solutions): Hybrid cloud architecture, virtualization, and backup resilience
+- [Industrial Automation](https://deysla.com/en/services/industrial-automation): OT/ICS networking, industrial switching, and SCADA connectivity
+- [Software Development](https://deysla.com/en/services/software-development): Custom enterprise web applications and system integrations
+- [Governance and Audit](https://deysla.com/en/services/governance-and-audit): IT governance, risk assessment, and ISO 27001 / NCA compliance audits
+
+## Product Categories
+
+- [Networking](https://deysla.com/en/products/networking): Enterprise switches, routers, and wireless access points
+- [Security Systems](https://deysla.com/en/products/security-systems): IP cameras, NVRs, access control, and security appliances
+- [Communications](https://deysla.com/en/products/communications): IP phones, PBX systems, and unified communications hardware
+- [Structured Cabling](https://deysla.com/en/products/structured-cabling): Fiber optic cables, Cat6A copper, patch panels, pigtails, and PLC splitters
+- [Digital Displays & Kiosks](https://deysla.com/en/products/digital-displays-and-kiosks): Commercial digital signage and interactive self-service kiosks
+- [Servers & Computing](https://deysla.com/en/products/servers-and-computing): Rack servers, UPS power protection, PDUs, and enterprise workstations
+- [Industrial Automation](https://deysla.com/en/products/industrial-automation): Ruggedized industrial switches, media converters, and DIN-rail hardware
+- [Fire & Safety Systems](https://deysla.com/en/products/fire-and-safety-systems): Fire alarm panels, detection devices, and life-safety infrastructure

@@ -96,13 +96,22 @@ server {
     listen 80;
     server_name deysla.com www.deysla.com;
 
-    # Redirect all HTTP traffic to HTTPS
-    return 301 https://$host$request_uri;
+    # Redirect all HTTP traffic to canonical HTTPS non-www
+    return 301 https://deysla.com$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name deysla.com www.deysla.com;
+    server_name www.deysla.com;
+
+    ssl_certificate /etc/letsencrypt/live/deysla.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/deysla.com/privkey.pem;
+    return 301 https://deysla.com$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name deysla.com;
 
     ssl_certificate /etc/letsencrypt/live/deysla.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/deysla.com/privkey.pem;
@@ -110,6 +119,7 @@ server {
     ssl_ciphers HIGH:!aNULL:!MD5;
 
     # Security Headers
+    add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-XSS-Protection "1; mode=block" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -117,7 +127,8 @@ server {
 
     # Gzip Compression
     gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+    gzip_vary on;
+    gzip_types text/plain text/markdown text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
 
     location / {
         proxy_pass http://localhost:3000;

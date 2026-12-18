@@ -90,19 +90,42 @@ pm2 startup
 server {
     listen 80;
     server_name deysla.com www.deysla.com;
-    return 301 https://$host$request_uri;
+    return 301 https://deysla.com$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name deysla.com www.deysla.com;
+    server_name www.deysla.com;
+
+    ssl_certificate /etc/letsencrypt/live/deysla.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/deysla.com/privkey.pem;
+    return 301 https://deysla.com$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name deysla.com;
 
     ssl_certificate /etc/letsencrypt/live/deysla.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/deysla.com/privkey.pem;
     client_max_body_size 15M;
 
-    # Express serves /uploads/ and /assets/uploads/ directly from UPLOADS_DIR
-    # with dotfiles ignored, 7-day caching, and X-Content-Type-Options: nosniff.
+    # HSTS (omit includeSubDomains/preload unless all subdomains are verified HTTPS-ready)
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    # Gzip Compression
+    gzip on;
+    gzip_vary on;
+    gzip_types text/plain text/markdown text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+
+    # Express serves /llms.txt as text/markdown, and /uploads/ & /assets/uploads/ from UPLOADS_DIR
+    location = /llms.txt {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;

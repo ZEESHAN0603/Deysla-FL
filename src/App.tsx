@@ -33,6 +33,7 @@ import { PrivacyPolicyPage } from "./pages/PrivacyPolicyPage";
 import { TermsConditionsPage } from "./pages/TermsConditionsPage";
 import { CookiePolicyPage } from "./pages/CookiePolicyPage";
 import { CookieConsentBanner } from "./components/common/CookieConsentBanner";
+import { SeoManager } from "./components/common/SeoManager";
 
 // Scroll to top helper on navigation
 function ScrollToTop() {
@@ -198,6 +199,7 @@ export default function App() {
               <Router>
                 <LanguageProvider>
                   <ScrollToTop />
+                  <SeoManager />
                   <AppRoutes />
                 </LanguageProvider>
               </Router>

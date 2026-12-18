@@ -299,26 +299,19 @@ export const ChatbotButton: React.FC<ChatbotButtonProps> = ({ isHidden = false }
       {/* Floating Trigger Button */}
       {!isOpen && (
         <button
+          type="button"
           onClick={handleOpenChat}
           aria-label={isAr ? "افتح المساعد الذكي" : "Open DEYSLA Chatbot"}
-          className="fixed bottom-4 end-4 sm:bottom-6 sm:end-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#ff5e00] to-[#0052cc] text-white shadow-xl shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-105 active:scale-95 transition-all duration-300 focus:outline-hidden cursor-pointer group"
+          className="fixed bottom-4 end-4 sm:bottom-6 sm:end-6 z-40 w-[60px] h-[60px] aspect-square shrink-0 p-0 flex items-center justify-center rounded-full bg-gradient-to-r from-[#ff5e00] to-[#0052cc] text-white shadow-xl shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-105 active:scale-95 transition-all duration-300 focus:outline-hidden cursor-pointer group"
         >
           <div className="relative flex items-center justify-center">
-            <Bot className="w-5 h-5 sm:w-6 sm:h-6 drop-shadow-xs" />
+            <Bot className="w-6 h-6 shrink-0 drop-shadow-xs transition-transform duration-300 group-hover:scale-105" />
             {hasUnread && (
               <span className="absolute -top-1 -end-1 flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-300 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
               </span>
             )}
-          </div>
-          <div className="text-start hidden sm:block">
-            <span className="block text-xs font-bold leading-tight tracking-wide">
-              {isAr ? "مساعد ديسلا الذكي" : "DEYSLA Assistant"}
-            </span>
-            <span className="block text-[10px] text-cyan-200/90 font-mono">
-              {isAr ? "متصل الآن · 24/7" : "Online · 24/7"}
-            </span>
           </div>
         </button>
       )}

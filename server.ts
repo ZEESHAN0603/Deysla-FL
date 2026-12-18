@@ -15,6 +15,17 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Trust only the local reverse proxy (Nginx on 127.0.0.1 / ::1), never arbitrary forwarded headers
+app.set('trust proxy', 'loopback');
+
+// Security headers (HSTS only when served over HTTPS / behind trusted loopback TLS proxy)
+app.use((req, res, next) => {
+  if (req.secure) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  }
+  next();
+});
+
 // API Routes
 app.all('/api/catalog', (req, res) => {
   handleNodeRequest(req, res, handleAdminApiRequest);
@@ -82,22 +93,36 @@ if (fs.existsSync(legacyUploads)) {
   app.use('/assets/uploads', express.static(legacyUploads, staticUploadOptions));
 }
 
-// 3. Serve frontend static build
+// 3. Serve /llms.txt explicitly as Markdown (never fall through to SPA index.html)
 const distPath = path.resolve(process.cwd(), 'dist');
+const publicPath = path.resolve(process.cwd(), 'public');
+
+app.get('/llms.txt', (_req, res) => {
+  const distLlms = path.join(distPath, 'llms.txt');
+  const publicLlms = path.join(publicPath, 'llms.txt');
+  const targetPath = fs.existsSync(distLlms) ? distLlms : publicLlms;
+  if (fs.existsSync(targetPath)) {
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.sendFile(targetPath);
+  }
+  return res.status(404).type('text/plain').send('llms.txt not found');
+});
+
+// 4. Serve frontend static build
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath));
 }
 
-// 4. Fallback serve public folder for bundled static assets (e.g. /assets/products/...)
-const publicPath = path.resolve(process.cwd(), 'public');
+// 5. Fallback serve public folder for bundled static assets (e.g. /assets/products/...)
 if (fs.existsSync(publicPath)) {
   app.use(express.static(publicPath));
 }
 
-// 5. SPA fallback routing: return index.html for page navigation, 404 for missing static assets
+// 6. SPA fallback routing: return index.html for page navigation, 404 for missing static assets
 app.get('*', (req, res) => {
   // If request targets a missing asset file, return clean 404 rather than HTML
-  if (req.path.match(/\.(png|jpg|jpeg|webp|svg|ico|gif|mp4|webm|pdf|json|css|js|map|woff|woff2|ttf|eot)$/i)) {
+  if (req.path.match(/\.(png|jpg|jpeg|webp|svg|ico|gif|mp4|webm|pdf|json|css|js|map|woff|woff2|ttf|eot|txt|md|xml)$/i)) {
     return res.status(404).send('Asset not found');
   }
 

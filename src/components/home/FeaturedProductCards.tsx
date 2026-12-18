@@ -214,6 +214,9 @@ export const FeaturedProductCards: React.FC = () => {
                     <img
                       src={card.brandLogo}
                       alt={card.brandName}
+                      width={240}
+                      height={128}
+                      loading="lazy"
                       referrerPolicy="no-referrer"
                       className="w-full h-full max-h-28 sm:max-h-32 object-contain filter drop-shadow-xs group-hover:scale-105 transition-transform duration-300"
                       onError={(e) => {

@@ -176,6 +176,9 @@ export const ServicesPage: React.FC = () => {
                       <img
                         src={`/assets/services/hero-${service.slug}.jpg`}
                         alt={`${svcTitle} Enterprise Practice Infrastructure`}
+                        width={800}
+                        height={450}
+                        loading="lazy"
                         className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 brightness-95 group-hover:brightness-105"
                         onError={(e) => {
                           (e.currentTarget as HTMLImageElement).src = "/assets/services/hero-all-services.jpg";
@@ -186,10 +189,7 @@ export const ServicesPage: React.FC = () => {
 
                     {/* Header Content */}
                     <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-mono font-bold text-white bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/35 isolate-ltr">
-                          {lang === 'ar' ? `المجال ${service.number}` : `PRACTICE ${service.number}`}
-                        </span>
+                      <div className="flex items-center justify-end">
                         <span className="text-[10px] font-semibold text-cyan-300 bg-sky-950/80 backdrop-blur-md px-2.5 py-1 rounded-md border border-sky-500/30">
                           {service.subServices.length} {lang === 'ar' ? 'إمكانيات' : 'Capabilities'}
                         </span>

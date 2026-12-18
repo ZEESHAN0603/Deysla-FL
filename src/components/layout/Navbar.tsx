@@ -151,6 +151,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <img
               src="/assets/logo.png"
               alt="DEYSLA IT SOLUTIONS"
+              width={180}
+              height={40}
               className="h-7 xs:h-8 sm:h-9 lg:h-9.5 xl:h-10 w-auto max-w-[125px] xs:max-w-[155px] sm:max-w-[220px] lg:max-w-none object-contain transition-transform duration-200"
             />
           </Link>

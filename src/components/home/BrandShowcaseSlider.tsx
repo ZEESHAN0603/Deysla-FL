@@ -112,6 +112,9 @@ export const BrandShowcaseSlider: React.FC = () => {
                     <img
                       src={brand.logo}
                       alt={brand.name}
+                      width={160}
+                      height={64}
+                      loading="lazy"
                       className="max-h-full max-w-full object-contain filter group-hover:scale-105 transition-transform"
                       onError={(e) => {
                         (e.target as HTMLElement).style.display = "none";

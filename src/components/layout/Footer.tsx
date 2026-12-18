@@ -42,6 +42,8 @@ export const Footer: React.FC = () => {
               <img
                 src="/assets/logo.png"
                 alt="DEYSLA IT Solutions"
+                width={144}
+                height={32}
                 className="h-8 w-auto opacity-95"
               />
             </Link>

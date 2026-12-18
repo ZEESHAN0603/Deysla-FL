@@ -1,8 +1,20 @@
 <!doctype html>
-<html lang="en" class="scroll-smooth">
+<html lang="en" dir="ltr" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <script>
+      (function () {
+        var p = window.location.pathname || '';
+        if (p === '/ar' || p.indexOf('/ar/') === 0) {
+          document.documentElement.lang = 'ar';
+          document.documentElement.dir = 'rtl';
+          document.documentElement.classList.add('rtl');
+        } else {
+          document.documentElement.classList.add('ltr');
+        }
+      })();
+    </script>
     <title>DEYSLA IT Solutions | Enterprise Technology, Infrastructure &amp; Networking Partner</title>
     <meta name="description" content="DEYSLA IT Solutions is the leading enterprise technology distributor and systems integrator in Saudi Arabia, Bahrain, and the USA. Specializing in Cisco, Fortinet, CommScope, fiber optics, structured cabling, cybersecurity, and cloud solutions." />
     <meta name="keywords" content="DEYSLA, DEYSLA IT Solutions, Cisco Saudi Arabia, Fortinet KSA, Structured Cabling Dammam, Fiber Optic GCC, Enterprise Networking, Cyber Security KSA, ERPNext Saudi, ELV Systems Dammam, Server Racks, Panduit KSA, CommScope Saudi Arabia" />
@@ -34,15 +46,17 @@
     <!-- Canonical & Favicon -->
     <link rel="icon" type="image/png" href="/assets/logo.png" />
     <link rel="apple-touch-icon" href="/assets/logo.png" />
-    <link rel="canonical" href="https://deysla.com" />
+    <link rel="canonical" href="https://deysla.com/en" />
     <link rel="alternate" hreflang="en" href="https://deysla.com/en" />
     <link rel="alternate" hreflang="ar" href="https://deysla.com/ar" />
     <link rel="alternate" hreflang="x-default" href="https://deysla.com/en" />
+    <link rel="preload" as="image" href="/videos/deysla-hero-poster.jpg" fetchpriority="high" />
 
     <!-- Typography: English (IBM Plex Serif & Libre Baskerville) + Arabic (IBM Plex Sans Arabic & Tajawal) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700;800&family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700;800&family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700;800&family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet"></noscript>
 
     <!-- Schema.org JSON-LD Structured Data: Multi-Entity Knowledge Graph -->
     <script type="application/ld+json">
