@@ -146,16 +146,13 @@ export async function POST(request: Request) {
           submittedAt,
         });
 
-        const targetRecipient = config.contactEmail || 'info@sa.deysla.com';
+        const targetRecipient = config.contactEmail;
         console.log(`[Quote] Sending notification email to: ${targetRecipient}`);
 
         const mailResult = await transporter.sendMail({
-          from: {
-            name: "DEYSLA IT Solutions",
-            address: "info@sa.deysla.com",
-          },
+          from: config.from,
           to: targetRecipient,
-          replyTo: `"${name.trim()}" <${email.trim()}>`,
+          replyTo: `"${name.trim().replace(/"/g, '')}" <${email.trim()}>`,
           subject: `[RFQ ${rfqReference}] ${companyName.trim()} - ${sanitizedItems.length} Products Requested`,
           text: emailContent.text,
           html: emailContent.html,
@@ -168,7 +165,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const recipient = getSmtpConfig().contactEmail || 'info@sa.deysla.com';
+    const recipient = getSmtpConfig().contactEmail;
 
     return Response.json({
       success: true,
@@ -183,7 +180,7 @@ export async function POST(request: Request) {
     const errorMessage =
       error?.code === 'EAUTH'
         ? 'SMTP authentication failed. Please verify your SMTP credentials.'
-        : error?.message || 'Failed to dispatch quotation request. Please try again or reach out to info@sa.deysla.com directly.';
+        : error?.message || 'Failed to dispatch quotation request. Please try again or reach out to info@deysla.net directly.';
 
     return Response.json(
       {

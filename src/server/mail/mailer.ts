@@ -14,17 +14,66 @@ export interface SmtpConfig {
   contactEmail: string;
 }
 
+const DEFAULT_SMTP_ADDRESS = 'info@deysla.net';
+const DEFAULT_SENDER_NAME = 'DEYSLA IT Solutions';
+
+export function parseSmtpFrom(
+  rawFrom: string | undefined,
+  fallbackAddress: string = DEFAULT_SMTP_ADDRESS
+): { name: string; address: string } {
+  const safeFallback = isValidEmail(fallbackAddress) ? fallbackAddress.trim() : DEFAULT_SMTP_ADDRESS;
+
+  if (!rawFrom || typeof rawFrom !== 'string') {
+    return { name: DEFAULT_SENDER_NAME, address: safeFallback };
+  }
+
+  let trimmed = rawFrom.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+
+  if (!trimmed) {
+    return { name: DEFAULT_SENDER_NAME, address: safeFallback };
+  }
+
+  const angleMatch = trimmed.match(/^(.*)<([^<>]+)>$/);
+  if (angleMatch) {
+    const parsedName = angleMatch[1].trim().replace(/^["']|["']$/g, '').trim();
+    const parsedAddress = angleMatch[2].trim();
+    if (isValidEmail(parsedAddress)) {
+      return {
+        name: parsedName || DEFAULT_SENDER_NAME,
+        address: parsedAddress,
+      };
+    }
+    return { name: DEFAULT_SENDER_NAME, address: safeFallback };
+  }
+
+  if (isValidEmail(trimmed)) {
+    return { name: DEFAULT_SENDER_NAME, address: trimmed };
+  }
+
+  return { name: DEFAULT_SENDER_NAME, address: safeFallback };
+}
+
 export function getSmtpConfig(): SmtpConfig {
-  const host = process.env.SMTP_HOST || 'smtp.hostinger.com';
-  const port = parseInt(process.env.SMTP_PORT || '465', 10);
+  const host = (process.env.SMTP_HOST || 'smtp.hostinger.com').trim();
+  const parsedPort = parseInt(process.env.SMTP_PORT || '465', 10);
+  const port = Number.isFinite(parsedPort) ? parsedPort : 465;
   const secure = process.env.SMTP_SECURE === 'true' || port === 465;
-  const user = process.env.SMTP_USER || 'info@sa.deysla.com';
+  const user = (process.env.SMTP_USER || DEFAULT_SMTP_ADDRESS).trim();
   const pass = process.env.SMTP_PASS || '';
+  const fallbackAddress = isValidEmail(user) ? user : DEFAULT_SMTP_ADDRESS;
+  const parsedFrom = parseSmtpFrom(process.env.SMTP_FROM, fallbackAddress);
   const from = {
-    name: 'DEYSLA IT Solutions',
-    address: 'info@sa.deysla.com',
+    name: parsedFrom.name,
+    address: fallbackAddress,
   };
-  const contactEmail = process.env.CONTACT_EMAIL || 'info@sa.deysla.com';
+  const rawContactEmail = (process.env.CONTACT_EMAIL || '').trim();
+  const contactEmail = isValidEmail(rawContactEmail) ? rawContactEmail : fallbackAddress;
 
   return {
     host,

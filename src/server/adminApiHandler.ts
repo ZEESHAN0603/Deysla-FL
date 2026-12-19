@@ -527,6 +527,7 @@ export async function handleAdminApiRequest(request: Request): Promise<Response>
         let messageId: string | undefined = undefined;
 
         if (isSmtpConfigured()) {
+          const config = getSmtpConfig();
           const transporter = createTransporter();
           const emailContent = buildAdminReplyEmail({
             customerName: targetRecord.name,
@@ -536,12 +537,9 @@ export async function handleAdminApiRequest(request: Request): Promise<Response>
           });
 
           const mailResult = await transporter.sendMail({
-            from: {
-              name: "DEYSLA IT Solutions",
-              address: "info@sa.deysla.com",
-            },
+            from: config.from,
             to: recipientEmail.trim(),
-            replyTo: "info@sa.deysla.com",
+            replyTo: config.contactEmail,
             subject: subject.trim(),
             text: emailContent.text,
             html: emailContent.html,

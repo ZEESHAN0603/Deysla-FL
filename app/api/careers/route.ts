@@ -260,17 +260,14 @@ export async function POST(request: Request) {
       submittedAt,
     });
 
-    const targetRecipient = config.contactEmail || 'info@sa.deysla.com';
+    const targetRecipient = config.contactEmail;
     console.log(`[Careers] Sending notification email to: ${targetRecipient}`);
 
     // Assemble Nodemailer payload
     const mailOptions: any = {
-      from: {
-        name: "DEYSLA IT Solutions",
-        address: "info@sa.deysla.com",
-      },
+      from: config.from,
       to: targetRecipient,
-      replyTo: `"${name.trim()}" <${email.trim()}>`,
+      replyTo: `"${name.trim().replace(/"/g, '')}" <${email.trim()}>`,
       subject: `[Job Application] ${position.trim()} - ${name.trim()}`,
       text: emailContent.text,
       html: emailContent.html,
@@ -308,7 +305,7 @@ export async function POST(request: Request) {
     const errorMessage =
       error?.code === 'EAUTH'
         ? 'SMTP authentication failed. Please verify your SMTP credentials.'
-        : error?.message || 'Failed to submit application. Please try again or reach out to info@sa.deysla.com directly.';
+        : error?.message || 'Failed to submit application. Please try again or reach out to info@deysla.net directly.';
 
     return Response.json(
       {

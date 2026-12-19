@@ -8,7 +8,11 @@ import {
   buildAdminReplyEmail,
   isSmtpConfigured,
   getSmtpConfig,
+  parseSmtpFrom,
 } from '../src/server/mail/mailer';
+import nodemailer from 'nodemailer';
+import pg from 'pg';
+import { closePool } from '../src/server/db/postgres';
 import { POST as contactHandler } from '../app/api/contact/route';
 import { POST as quoteHandler } from '../app/api/quote/route';
 import { POST as careersHandler } from '../app/api/careers/route';
@@ -123,15 +127,209 @@ async function runTests() {
 
   // Test 5: SMTP Sender, Recipient & Reply-To Verification
   console.log('\n--- Test Group 4: Sender, Recipient & Reply-To Constraints ---');
+  const prevSmtpEnv = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_SECURE: process.env.SMTP_SECURE,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    SMTP_FROM: process.env.SMTP_FROM,
+    CONTACT_EMAIL: process.env.CONTACT_EMAIL,
+  };
+
+  try {
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_FROM;
+    delete process.env.CONTACT_EMAIL;
+    const defaultConfig = getSmtpConfig();
+    assert(
+      defaultConfig.from.name === 'DEYSLA IT Solutions' && defaultConfig.from.address === 'info@deysla.net',
+      'Default SMTP sender falls back to { name: "DEYSLA IT Solutions", address: "info@deysla.net" }'
+    );
+    assert(
+      defaultConfig.user === 'info@deysla.net' && defaultConfig.from.address === defaultConfig.user,
+      'Default sender address matches default SMTP_USER (info@deysla.net)'
+    );
+    assert(
+      defaultConfig.contactEmail === 'info@deysla.net',
+      'Default notification recipient is "info@deysla.net"'
+    );
+
+    process.env.SMTP_USER = 'info@deysla.net';
+    process.env.SMTP_FROM = 'DEYSLA IT Solutions <info@deysla.net>';
+    process.env.CONTACT_EMAIL = 'info@deysla.net';
+    const parsedConfig = getSmtpConfig();
+    assert(
+      parsedConfig.from.name === 'DEYSLA IT Solutions' && parsedConfig.from.address === 'info@deysla.net',
+      'Parses SMTP_FROM="DEYSLA IT Solutions <info@deysla.net>" correctly'
+    );
+    assert(
+      parsedConfig.from.address === parsedConfig.user,
+      'Parsed SMTP_FROM address matches SMTP_USER'
+    );
+
+    const quotedFrom = parseSmtpFrom('"DEYSLA IT Solutions" <info@deysla.net>', 'info@deysla.net');
+    assert(
+      quotedFrom.name === 'DEYSLA IT Solutions' && quotedFrom.address === 'info@deysla.net',
+      'Parses quoted display name in SMTP_FROM correctly'
+    );
+
+    const bareEmailFrom = parseSmtpFrom('info@deysla.net', 'info@deysla.net');
+    assert(
+      bareEmailFrom.name === 'DEYSLA IT Solutions' && bareEmailFrom.address === 'info@deysla.net',
+      'Parses bare email in SMTP_FROM with default display name'
+    );
+
+    const invalidFrom = parseSmtpFrom('Invalid Sender <not-an-email>', 'info@deysla.net');
+    assert(
+      invalidFrom.name === 'DEYSLA IT Solutions' && invalidFrom.address === 'info@deysla.net',
+      'Falls back to sensible defaults when SMTP_FROM is invalid'
+    );
+
+    process.env.SMTP_USER = 'info@deysla.net';
+    process.env.SMTP_FROM = 'DEYSLA Support <different@example.com>';
+    const enforcedSenderConfig = getSmtpConfig();
+    assert(
+      enforcedSenderConfig.from.name === 'DEYSLA Support' && enforcedSenderConfig.from.address === 'info@deysla.net',
+      'Enforces SMTP_USER as sender address while preserving display name from SMTP_FROM'
+    );
+  } finally {
+    for (const [k, v] of Object.entries(prevSmtpEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+
+  // Test 5b: Verify contact, quote, and careers handlers use shared config.from, config.contactEmail, and customer replyTo without sending real emails or requiring PostgreSQL
+  const capturedPayloads: Array<{ route: string; mail: any }> = [];
+  const origCreateTransport = nodemailer.createTransport;
+  const origPoolConnect = pg.Pool.prototype.connect;
+  const origPoolQuery = pg.Pool.prototype.query;
+  const savedEnvForDispatch = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_SECURE: process.env.SMTP_SECURE,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    SMTP_FROM: process.env.SMTP_FROM,
+    CONTACT_EMAIL: process.env.CONTACT_EMAIL,
+    DB_USER: process.env.DB_USER,
+    DB_NAME: process.env.DB_NAME,
+  };
+
+  try {
+    process.env.SMTP_HOST = 'smtp.hostinger.com';
+    process.env.SMTP_PORT = '465';
+    process.env.SMTP_SECURE = 'true';
+    process.env.SMTP_USER = 'info@deysla.net';
+    process.env.SMTP_PASS = 'unit-test-dummy-pass';
+    process.env.SMTP_FROM = 'DEYSLA IT Solutions <info@deysla.net>';
+    process.env.CONTACT_EMAIL = 'info@deysla.net';
+    process.env.DB_USER = process.env.DB_USER || 'test_user';
+    process.env.DB_NAME = process.env.DB_NAME || 'test_db';
+
+    (pg.Pool.prototype as any).connect = async () => ({
+      query: async () => ({ rows: [], rowCount: 0 }),
+      release: () => {},
+    });
+    (pg.Pool.prototype as any).query = async () => ({ rows: [], rowCount: 0 });
+
+    let currentRoute = '';
+    (nodemailer as any).createTransport = () => ({
+      sendMail: async (mail: any) => {
+        capturedPayloads.push({ route: currentRoute, mail });
+        return { messageId: `<mock-${currentRoute}@deysla.net>` };
+      },
+      verify: async () => true,
+      close: () => {},
+    });
+
+    currentRoute = 'contact';
+    const mockContactRes = await contactHandler(
+      new Request('http://localhost:3000/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.51' },
+        body: JSON.stringify({
+          name: 'Dr. Tariq Al-Otaibi',
+          email: 'tariq@client.sa',
+          contact: '+966 50 111 2222',
+          companyName: 'Client Corp',
+          message: 'Testing contact notification sender and reply-to.',
+        }),
+      })
+    );
+    const mockContactJson = await mockContactRes.json();
+    const contactMail = capturedPayloads.find((p) => p.route === 'contact')?.mail;
+    assert(
+      mockContactRes.status === 200 &&
+        mockContactJson.mailSent === true &&
+        contactMail?.from?.address === 'info@deysla.net' &&
+        contactMail?.from?.name === 'DEYSLA IT Solutions' &&
+        contactMail?.to === 'info@deysla.net' &&
+        contactMail?.replyTo === '"Dr. Tariq Al-Otaibi" <tariq@client.sa>',
+      'Contact handler uses config.from, config.contactEmail, and preserves customer replyTo'
+    );
+
+    currentRoute = 'quote';
+    const mockQuoteRes = await quoteHandler(
+      new Request('http://localhost:3000/api/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.52' },
+        body: JSON.stringify({
+          name: 'Fatima Al-Zahrani',
+          email: 'fatima@techgroup.sa',
+          phone: '+966 55 987 6543',
+          companyName: 'Tech Group KSA',
+          items: [{ title: 'Cisco Switch', quantity: 2 }],
+        }),
+      })
+    );
+    const mockQuoteJson = await mockQuoteRes.json();
+    const quoteMail = capturedPayloads.find((p) => p.route === 'quote')?.mail;
+    assert(
+      mockQuoteRes.status === 200 &&
+        mockQuoteJson.mailSent === true &&
+        quoteMail?.from?.address === 'info@deysla.net' &&
+        quoteMail?.from?.name === 'DEYSLA IT Solutions' &&
+        quoteMail?.to === 'info@deysla.net' &&
+        quoteMail?.replyTo === '"Fatima Al-Zahrani" <fatima@techgroup.sa>',
+      'Quote handler uses config.from, config.contactEmail, and preserves customer replyTo'
+    );
+
+    currentRoute = 'careers';
+    const mockCareersRes = await careersHandler(
+      new Request('http://localhost:3000/api/careers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.53' },
+        body: JSON.stringify({
+          name: 'Sara Al-Ghamdi',
+          email: 'sara.careers@example.com',
+          phone: '+966 54 321 0987',
+          position: 'Network Engineer',
+        }),
+      })
+    );
+    const careersMail = capturedPayloads.find((p) => p.route === 'careers')?.mail;
+    assert(
+      mockCareersRes.status === 200 &&
+        careersMail?.from?.address === 'info@deysla.net' &&
+        careersMail?.from?.name === 'DEYSLA IT Solutions' &&
+        careersMail?.to === 'info@deysla.net' &&
+        careersMail?.replyTo === '"Sara Al-Ghamdi" <sara.careers@example.com>',
+      'Careers handler uses config.from, config.contactEmail, and preserves candidate replyTo'
+    );
+  } finally {
+    (nodemailer as any).createTransport = origCreateTransport;
+    pg.Pool.prototype.connect = origPoolConnect;
+    pg.Pool.prototype.query = origPoolQuery;
+    await closePool().catch(() => {});
+    for (const [k, v] of Object.entries(savedEnvForDispatch)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+
   const smtpConfig = getSmtpConfig();
-  assert(
-    smtpConfig.from.name === 'DEYSLA IT Solutions' && smtpConfig.from.address === 'info@sa.deysla.com',
-    'Authenticated SMTP sender is strictly { name: "DEYSLA IT Solutions", address: "info@sa.deysla.com" }'
-  );
-  assert(
-    smtpConfig.contactEmail === 'info@sa.deysla.com',
-    'Default notification recipient is strictly "info@sa.deysla.com"'
-  );
 
   // Verification of replyTo builder logic
   const mockCustomer = { name: 'Dr. Tariq Al-Otaibi', email: 'tariq@client.sa' };

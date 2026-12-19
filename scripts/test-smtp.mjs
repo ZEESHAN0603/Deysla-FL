@@ -36,12 +36,16 @@ try {
     await transporter.verify();
     console.log("SMTP authentication successful!");
 
+    const rawFrom = (process.env.SMTP_FROM || "").trim().replace(/^["']|["']$/g, "");
+    const angleMatch = rawFrom.match(/^(.*)<([^<>]+)>$/);
+    const senderName = (angleMatch ? angleMatch[1] : "").trim().replace(/^["']|["']$/g, "").trim() || "DEYSLA IT Solutions";
+
     const result = await transporter.sendMail({
         from: {
-            name: "DEYSLA IT Solutions",
-            address: "info@sa.deysla.com",
+            name: senderName,
+            address: process.env.SMTP_USER,
         },
-        to: process.env.CONTACT_EMAIL || "info@sa.deysla.com",
+        to: process.env.CONTACT_EMAIL,
         subject: "DEYSLA Website - SMTP Test",
         text: "SMTP is working. This is a test email from DEYSLA.",
         html: `
