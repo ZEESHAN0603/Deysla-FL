@@ -12,7 +12,7 @@ import {
 } from '../src/server/mail/mailer';
 import nodemailer from 'nodemailer';
 import pg from 'pg';
-import { closePool } from '../src/server/db/postgres';
+import { checkPostgresConnection, closePool } from '../src/server/db/postgres';
 import { POST as contactHandler } from '../app/api/contact/route';
 import { POST as quoteHandler } from '../app/api/quote/route';
 import { POST as careersHandler } from '../app/api/careers/route';
@@ -422,54 +422,151 @@ async function runTests() {
   const unauthInboxRes = await handleAdminApiRequest(unauthInboxReq);
   assert(unauthInboxRes.status === 401, 'Unauthorized request to /api/admin/inquiries is blocked with 401');
 
-  // 7c: Inquiry Inbox API with valid Admin Token
+  // 7c: Inquiry Inbox API with valid Admin Token (isolated from live PostgreSQL)
   const validAdminToken = generateToken('admin');
-  const authInboxReq = new Request('http://localhost:3000/api/admin/inquiries', {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${validAdminToken}`,
-    },
-  });
-  const authInboxRes = await handleAdminApiRequest(authInboxReq);
-  const authInboxData = await authInboxRes.json();
-  assert(
-    authInboxRes.status === 200 && authInboxData.success === true && Array.isArray(authInboxData.inquiries),
-    'Authorized admin request returns unified inquiries list with 200'
-  );
-  assert(
-    typeof authInboxData.counts === 'object' && typeof authInboxData.counts.all === 'number',
-    'Inquiry inbox endpoint computes aggregate status and type metrics'
-  );
+  const origGroup6PoolConnect = pg.Pool.prototype.connect;
+  const origGroup6PoolQuery = pg.Pool.prototype.query;
+  const savedGroup6Env = {
+    DB_USER: process.env.DB_USER,
+    DB_NAME: process.env.DB_NAME,
+    DATABASE_URL: process.env.DATABASE_URL,
+  };
 
-  // 7d: Direct Reply Validation: Missing Fields Rejection
-  const invalidReplyReq = new Request('http://localhost:3000/api/admin/inquiries/reply', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${validAdminToken}`,
-      'Content-Type': 'application/json',
+  const mockComplaintRows = [
+    {
+      id: 'CMP-100001-101',
+      name: 'Ahmed Al-Ghamdi',
+      email: 'ahmed@saudi-enterprise.com',
+      contact: '+966 50 123 4567',
+      company_name: 'Saudi Enterprise Ltd',
+      message: 'Requesting quotation follow-up for 48-port PoE switches.',
+      type: 'Contact Enquiry',
+      status: 'New',
+      notes: '',
+      submitted_at: '2026-10-11T09:00:00.000Z',
+      updated_at: '2026-10-11T09:00:00.000Z',
     },
-    body: JSON.stringify({ inquiryId: '' }),
-  });
-  const invalidReplyRes = await handleAdminApiRequest(invalidReplyReq);
-  const invalidReplyData = await invalidReplyRes.json();
-  assert(invalidReplyRes.status === 400 && invalidReplyData.success === false, 'Reply endpoint rejects missing fields with 400');
+    {
+      id: 'CMP-100002-102',
+      name: 'Khalid Al-Harbi',
+      email: 'khalid@riyadh-net.sa',
+      contact: '+966 55 222 3344',
+      company_name: 'Riyadh Net Co',
+      message: 'Complaint regarding delayed rack PDU delivery.',
+      type: 'Complaint',
+      status: 'Resolved',
+      notes: 'Replacement unit dispatched.',
+      submitted_at: '2026-10-10T14:30:00.000Z',
+      updated_at: '2026-10-11T08:00:00.000Z',
+    },
+  ];
 
-  // 7e: Direct Reply Security: Mismatched Recipient Email Rejection (Prevents Open Relay)
-  const nonExistentReplyReq = new Request('http://localhost:3000/api/admin/inquiries/reply', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${validAdminToken}`,
-      'Content-Type': 'application/json',
+  const mockCareerRows = [
+    {
+      id: 'CAR-200001-201',
+      name: 'Sara Al-Ghamdi',
+      email: 'sara.careers@example.com',
+      phone: '+966 54 321 0987',
+      position: 'Network Engineer',
+      experience: '5 years',
+      notice_period: '30 days',
+      portfolio_url: '',
+      cover_letter: 'CCNP certified engineer interested in enterprise networking.',
+      resume_filename: 'sara-cv.pdf',
+      resume_path: '/uploads/resumes/sara-cv.pdf',
+      status: 'Reviewing',
+      notes: '',
+      submitted_at: '2026-10-11T10:15:00.000Z',
+      updated_at: '2026-10-11T10:15:00.000Z',
     },
-    body: JSON.stringify({
-      inquiryId: 'CMP-NONEXISTENT',
-      recipientEmail: 'hacker@malicious.com',
-      subject: 'Test',
-      message: 'Hello',
-    }),
-  });
-  const nonExistentReplyRes = await handleAdminApiRequest(nonExistentReplyReq);
-  assert(nonExistentReplyRes.status === 404, 'Reply endpoint rejects unverified non-existent inquiry ID with 404');
+  ];
+
+  try {
+    process.env.DB_USER = process.env.DB_USER || 'test_user';
+    process.env.DB_NAME = process.env.DB_NAME || 'test_db';
+
+    (pg.Pool.prototype as any).connect = async () => ({
+      query: async () => ({ rows: [], rowCount: 0 }),
+      release: () => {},
+    });
+    (pg.Pool.prototype as any).query = async (sql: string) => {
+      if (typeof sql === 'string' && sql.includes('FROM cms_complaints')) {
+        return { rows: mockComplaintRows, rowCount: mockComplaintRows.length };
+      }
+      if (typeof sql === 'string' && sql.includes('FROM cms_careers')) {
+        return { rows: mockCareerRows, rowCount: mockCareerRows.length };
+      }
+      return { rows: [], rowCount: 0 };
+    };
+
+    // Bypass any cached connection state left by earlier closePool() calls
+    await checkPostgresConnection(true);
+
+    const authInboxReq = new Request('http://localhost:3000/api/admin/inquiries', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${validAdminToken}`,
+      },
+    });
+    const authInboxRes = await handleAdminApiRequest(authInboxReq);
+    const authInboxData = await authInboxRes.json();
+    assert(
+      authInboxRes.status === 200 &&
+        authInboxData.success === true &&
+        Array.isArray(authInboxData.inquiries) &&
+        authInboxData.inquiries.length === 3,
+      'Authorized admin request returns unified inquiries list with 200'
+    );
+    assert(
+      typeof authInboxData.counts === 'object' &&
+        authInboxData.counts.all === 3 &&
+        authInboxData.counts.new === 1 &&
+        authInboxData.counts.inProgress === 1 &&
+        authInboxData.counts.resolved === 1 &&
+        authInboxData.counts.contact === 1 &&
+        authInboxData.counts.complaints === 1 &&
+        authInboxData.counts.careers === 1,
+      'Inquiry inbox endpoint computes aggregate status and type metrics'
+    );
+
+    // 7d: Direct Reply Validation: Missing Fields Rejection
+    const invalidReplyReq = new Request('http://localhost:3000/api/admin/inquiries/reply', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${validAdminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ inquiryId: '' }),
+    });
+    const invalidReplyRes = await handleAdminApiRequest(invalidReplyReq);
+    const invalidReplyData = await invalidReplyRes.json();
+    assert(invalidReplyRes.status === 400 && invalidReplyData.success === false, 'Reply endpoint rejects missing fields with 400');
+
+    // 7e: Direct Reply Security: Mismatched Recipient Email Rejection (Prevents Open Relay)
+    const nonExistentReplyReq = new Request('http://localhost:3000/api/admin/inquiries/reply', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${validAdminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        inquiryId: 'CMP-NONEXISTENT',
+        recipientEmail: 'hacker@malicious.com',
+        subject: 'Test',
+        message: 'Hello',
+      }),
+    });
+    const nonExistentReplyRes = await handleAdminApiRequest(nonExistentReplyReq);
+    assert(nonExistentReplyRes.status === 404, 'Reply endpoint rejects unverified non-existent inquiry ID with 404');
+  } finally {
+    pg.Pool.prototype.connect = origGroup6PoolConnect;
+    pg.Pool.prototype.query = origGroup6PoolQuery;
+    await closePool().catch(() => {});
+    for (const [k, v] of Object.entries(savedGroup6Env)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 
   console.log(`\n========================================`);
   console.log(`Results: ${passed} passed, ${failed} failed`);
