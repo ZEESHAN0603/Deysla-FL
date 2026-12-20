@@ -334,7 +334,7 @@ export const BrandsCatalogPage: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
             {isAr
               ? "تنسق ديسلا عمليات التوريد المباشر من المصنع، وتسجيل الضمان بالرقم التسلسلي، والنشر الميداني من مرافق التجهيز بالمنطقة الشرقية."
-              : "DEYSLA coordinates manufacturer-direct procurement, serial warranty registration, and on-site deployment from our Eastern Province staging facilities."}
+              : "Talk to our team about product sourcing, warranty support, and on-site setup. We help you find the right technology solutions for your business."}
           </p>
           <div className="pt-2 flex justify-center gap-3">
             <Link

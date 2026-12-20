@@ -22,7 +22,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/cisco-logo-0-2048x2048-1-1536x1536-1.png",
     categoryIds: ["networking", "security-systems"],
     description:
-      "Global leader in enterprise routing, switching, wireless architecture, and core network security solutions.",
+      "Core switches, routers, Wi-Fi gear, and network security tools for work sites.",
     productIds: ["network-switches", "routers", "wireless-solutions", "media-converters", "transceivers", "cybersecurity-systems"],
     origin: "USA",
     image: "/assets/products/network-switches.webp",
@@ -35,7 +35,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/aruba-networks-logo.png",
     categoryIds: ["networking"],
     description:
-      "Next-generation enterprise Wi-Fi 6 access points, campus edge switching, and intelligent cloud-managed mobility.",
+      "Wi-Fi 6 access points, edge switches, and cloud tools for easy site access.",
     productIds: ["network-switches", "wireless-solutions"],
     origin: "USA",
     image: "/assets/products/network-switches.webp",
@@ -48,7 +48,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Huawei-logo-scaled.jpg",
     categoryIds: ["networking", "communications"],
     description:
-      "High-capacity enterprise campus switching, enterprise routers, cellular 5G CPE gateways, and optical transmission.",
+      "Fast site switches, routers, 5G gateways, and fiber link gear.",
     productIds: ["network-switches", "routers", "wireless-solutions", "transceivers"],
     origin: "Global",
     image: "/assets/products/network-switches.webp",
@@ -61,7 +61,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Netgear-Logo-scaled.jpg",
     categoryIds: ["networking"],
     description:
-      "High-reliability ProAV and enterprise unmanaged/smart-managed switches with full PoE+ multi-gigabit capabilities.",
+      "Smart and simple PoE+ switches for ProAV rooms and fast office LANs.",
     productIds: ["network-switches", "media-converters"],
     origin: "USA",
     image: "/assets/products/network-switches.webp",
@@ -74,7 +74,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Ruijie-Da-nang-scaled.png",
     categoryIds: ["networking"],
     description:
-      "Enterprise cloud-managed switches, Wi-Fi 6 access points, and high-performance commercial routing platforms.",
+      "Cloud switches, Wi-Fi 6 access points, and routers for business networks.",
     productIds: ["network-switches", "routers", "wireless-solutions", "media-converters", "transceivers"],
     origin: "Global",
     image: "/assets/products/network-switches.webp",
@@ -87,7 +87,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/mikrotik-logo.png",
     categoryIds: ["networking"],
     description:
-      "Carrier-grade RouterBOARD hardware, high-throughput VPN edge routers, and versatile Layer 2/3 network switches.",
+      "RouterBOARD units, fast VPN routers, and Layer 2/3 switches.",
     productIds: ["routers", "network-switches"],
     origin: "Latvia / EU",
     image: "/assets/products/network-switches.webp",
@@ -102,7 +102,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Hikvision-Logo-scaled.png",
     categoryIds: ["security-systems"],
     description:
-      "World-leading provider of AI-powered IP surveillance cameras, network video recorders, and biometric access terminals.",
+      "Smart IP cameras, NVR boxes, and door check units for site safety.",
     productIds: ["cctv-surveillance", "access-control"],
     origin: "Global",
     image: "/assets/products/cctv-surveillance.webp",
@@ -115,7 +115,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Axis-Communications-Logo-scaled.png",
     categoryIds: ["security-systems"],
     description:
-      "Pioneer in high-definition enterprise network video surveillance, thermal imaging cameras, and perimeter radar detection.",
+      "Sharp IP cameras, heat-view units, and site fence radar gear.",
     productIds: ["cctv-surveillance"],
     origin: "Sweden",
     image: "/assets/products/cctv-surveillance.webp",
@@ -128,7 +128,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Bosch-Logo-1-scaled.png",
     categoryIds: ["security-systems", "communications", "fire-and-safety-systems"],
     description:
-      "Engineering excellence across commercial IP video, public address evacuation audio, and certified fire detection.",
+      "IP cameras, voice alert sound gear, and tested fire alarm systems.",
     productIds: ["cctv-surveillance", "audio-solutions", "fire-detection-and-alarm", "emergency-and-fire-safety"],
     origin: "Germany",
     image: "/assets/products/cctv-surveillance.webp",
@@ -141,7 +141,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/hanwha-vision_logo_umbraco_2023-scaled.png",
     categoryIds: ["security-systems"],
     description:
-      "NDAA-compliant optical surveillance cameras, multi-sensor 360-degree cameras, and advanced video AI analytics.",
+      "NDAA-ready IP cameras, 360-degree views, and smart video tools.",
     productIds: ["cctv-surveillance"],
     origin: "South Korea",
     image: "/assets/products/cctv-surveillance.webp",
@@ -154,7 +154,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Zkteco-Logo-Vector.svg-.png",
     categoryIds: ["security-systems"],
     description:
-      "Biometric verification technologies, facial recognition speed gates, turnstiles, and enterprise time-attendance systems.",
+      "Face scan gates, turnstiles, fingerprint checks, and staff time logs.",
     productIds: ["access-control"],
     origin: "Global",
     image: "/assets/products/cctv-surveillance.webp",
@@ -167,7 +167,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/hid-logo-pr-db.webp",
     categoryIds: ["security-systems"],
     description:
-      "Trusted identity solutions, RFID smart cards, multiCLASS SE mobile credentials, and physical access controllers.",
+      "Smart RFID cards, multiCLASS SE phone keys, and door lock units.",
     productIds: ["access-control"],
     origin: "USA",
     image: "/assets/products/cctv-surveillance.webp",
@@ -180,7 +180,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/suprema-logos.webp",
     categoryIds: ["security-systems"],
     description:
-      "Premium biometric access control terminals, fingerprint readers, mobile access platforms, and IP door controllers.",
+      "Fingerprint readers, phone door keys, and IP door control units.",
     productIds: ["access-control"],
     origin: "South Korea",
     image: "/assets/products/cctv-surveillance.webp",
@@ -193,7 +193,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/fortinet_logo.png",
     categoryIds: ["security-systems"],
     description:
-      "Industry-leading FortiGate Next-Generation Firewalls (NGFW), FortiClient EDR, secure SD-WAN, and unified threat protection.",
+      "FortiGate NGFW firewalls, FortiClient EDR, SD-WAN, and threat guards.",
     productIds: ["cybersecurity-systems", "antivirus-edr"],
     origin: "USA",
     image: "/assets/products/cctv-surveillance.webp",
@@ -208,7 +208,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Grandstream-logo-for-web.webp",
     categoryIds: ["communications"],
     description:
-      "Unified IP voice and video communications, enterprise UCM IP PBX appliances, and high-definition VoIP desktop phones.",
+      "UCM IP PBX phone servers, HD desk phones, and video call gear.",
     productIds: ["ip-pbx-systems", "ip-phones"],
     origin: "USA",
     image: "/assets/products/ip-pbx-systems.webp",
@@ -221,7 +221,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Yeastar-Logo-Vector.svg-.png",
     categoryIds: ["communications"],
     description:
-      "Award-winning P-Series appliance and cloud PBX phone systems delivering unified communications for growing businesses.",
+      "P-Series office and cloud PBX phone systems for growing teams.",
     productIds: ["ip-pbx-systems"],
     origin: "Global",
     image: "/assets/products/ip-pbx-systems.webp",
@@ -234,7 +234,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/fanvil-technology-logo.png",
     categoryIds: ["communications"],
     description:
-      "Developer of enterprise SIP desktop phones, hotel VoIP phones, door access intercoms, and industrial paging terminals.",
+      "SIP desk phones, hotel VoIP sets, door talk units, and paging gear.",
     productIds: ["ip-phones"],
     origin: "Global",
     image: "/assets/products/ip-pbx-systems.webp",
@@ -247,7 +247,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/jabra-logo-vector.png",
     categoryIds: ["communications"],
     description:
-      "Engineered noise-canceling enterprise communication headsets, portable speakerphones, and intelligent video bars.",
+      "Clear work headsets, portable speakerphones, and smart video bars.",
     productIds: ["audio-solutions"],
     origin: "Denmark",
     image: "/assets/products/ip-pbx-systems.webp",
@@ -260,7 +260,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/panasonic-logo-scaled-1.jpg",
     categoryIds: ["communications"],
     description:
-      "Hybrid PBX telephone systems, digital proprietary telephone sets, and commercial audiovisual technologies.",
+      "Hybrid PBX phone systems, desk phones, and room sound gear.",
     productIds: ["ip-pbx-systems", "ip-phones"],
     origin: "Japan",
     image: "/assets/products/ip-pbx-systems.webp",
@@ -273,7 +273,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/toa.jpg",
     categoryIds: ["communications"],
     description:
-      "Commercial public address systems, EN-54 certified voice evacuation audio, digital mixers, and horn loudspeakers.",
+      "PA sound systems, EN-54 voice alert gear, mixers, and horn speakers.",
     productIds: ["audio-solutions"],
     origin: "Japan",
     image: "/assets/products/ip-pbx-systems.webp",
@@ -288,7 +288,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Commscope-Logo-2011-scaled.png",
     categoryIds: ["structured-cabling", "security-systems"],
     description:
-      "World-class enterprise cabling architectures, SYSTIMAX copper Cat6A systems, high-density fiber panels, and trunks.",
+      "SYSTIMAX Cat6A copper cables, dense fiber panels, and trunk links.",
     productIds: ["copper-cables", "fiber-optic-cables", "patch-panels", "keystone-jacks", "security-cabling"],
     origin: "USA",
     image: "/assets/products/patch-panels.webp",
@@ -301,7 +301,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/3A-Corning-Logo-Blue-01.jpg",
     categoryIds: ["structured-cabling"],
     description:
-      "Global leader in fiber optic innovation, pre-terminated optical trunking, high-density housing, and splice closures.",
+      "Pre-made fiber trunks, dense cable housings, and splice boxes.",
     productIds: ["fiber-optic-cables", "copper-cables"],
     origin: "USA",
     image: "/assets/products/patch-panels.webp",
@@ -314,7 +314,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Logo_of_Panduit_Corporation.svg.webp",
     categoryIds: ["structured-cabling", "security-systems"],
     description:
-      "Physical infrastructure solutions including PanNet Cat6A copper, Opti-Cam fiber termination, and pathway management.",
+      "PanNet Cat6A copper, Opti-Cam fiber plugs, and neat cable trays.",
     productIds: ["copper-cables", "fiber-optic-cables", "patch-panels", "keystone-jacks", "network-cabinets", "security-cabling"],
     origin: "USA",
     image: "/assets/products/patch-panels.webp",
@@ -327,7 +327,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Legrand_logo_freelogovectors.net_-scaled.png",
     categoryIds: ["structured-cabling"],
     description:
-      "LCS3 structured cabling systems, server racks, intelligent cable routing pathways, and floor distribution boxes.",
+      "LCS3 cable kits, server racks, cable paths, and floor power boxes.",
     productIds: ["copper-cables", "patch-panels", "keystone-jacks", "network-cabinets"],
     origin: "France",
     image: "/assets/products/patch-panels.webp",
@@ -340,7 +340,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/NEX.PA_BIG-a8c03607.png",
     categoryIds: ["structured-cabling"],
     description:
-      "Advanced LANmark copper and LANsense intelligent cabling systems designed for mission-critical enterprise networks.",
+      "LANmark copper and LANsense smart cables for core work networks.",
     productIds: ["copper-cables", "fiber-optic-cables"],
     origin: "France",
     image: "/assets/products/patch-panels.webp",
@@ -353,7 +353,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/R_M_USA_Logo.jpg",
     categoryIds: ["structured-cabling"],
     description:
-      "Swiss quality cabling systems, modular optical distribution frames, and Cat6/Cat6A field-installable connections.",
+      "Swiss fiber frames and Cat6/Cat6A cable parts built for fast setup.",
     productIds: ["fiber-optic-cables", "copper-cables"],
     origin: "Switzerland",
     image: "/assets/products/patch-panels.webp",
@@ -366,7 +366,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Excel-Cabling-logo.png",
     categoryIds: ["structured-cabling", "security-systems"],
     description:
-      "Certified end-to-end copper and fiber infrastructure systems backed by a comprehensive 25-year warranty program.",
+      "Tested copper and fiber cable systems with a 25-year warranty plan.",
     productIds: ["copper-cables", "patch-panels", "keystone-jacks", "security-cabling"],
     origin: "UK",
     image: "/assets/products/patch-panels.webp",
@@ -381,7 +381,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Samsung-Logo-scaled.png",
     categoryIds: ["digital-displays-and-kiosks"],
     description:
-      "Enterprise SMART Signage displays, The Wall micro-LED video walls, interactive flip whiteboards, and retail totems.",
+      "SMART Signage screens, The Wall LED walls, touch boards, and kiosks.",
     productIds: ["led-displays", "digital-signage", "interactive-displays", "kiosk-accessories"],
     origin: "South Korea",
     image: "/assets/products/led-displays.webp",
@@ -394,7 +394,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/LG-Symbol-scaled.png",
     categoryIds: ["digital-displays-and-kiosks"],
     description:
-      "Ultra-narrow bezel commercial video walls, OLED signage, high-brightness window displays, and touch screens.",
+      "Thin-frame video walls, OLED screens, bright window displays, and touch gear.",
     productIds: ["led-displays", "digital-signage", "interactive-displays"],
     origin: "South Korea",
     image: "/assets/products/led-displays.webp",
@@ -407,7 +407,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/philips-logo-1-scaled.png",
     categoryIds: ["digital-displays-and-kiosks"],
     description:
-      "Android-powered commercial displays, Q-Line digital signage, and high-impact digital hospitality screens.",
+      "Android work screens, Q-Line signage, and hotel room TVs.",
     productIds: ["led-displays", "digital-signage"],
     origin: "Netherlands",
     image: "/assets/products/led-displays.webp",
@@ -420,7 +420,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/viewsonic-logo-png_seeklogo-149057.png",
     categoryIds: ["digital-displays-and-kiosks"],
     description:
-      "ViewBoard 4K interactive flat panels, commercial presentation displays, and collaborative conference technologies.",
+      "ViewBoard 4K touch screens, room displays, and easy meeting tools.",
     productIds: ["led-displays", "digital-signage", "interactive-displays"],
     origin: "USA",
     image: "/assets/products/led-displays.webp",
@@ -433,7 +433,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/ZEBRA.jpg",
     categoryIds: ["digital-displays-and-kiosks", "servers-and-computing"],
     description:
-      "Enterprise thermal barcode printers, OEM kiosk print engines, 1D/2D scanning modules, and mobile RFID computers.",
+      "Thermal barcode printers, kiosk print units, 1D/2D scanners, and RFID gear.",
     productIds: ["kiosk-accessories", "printers-and-supplies"],
     origin: "USA",
     image: "/assets/products/led-displays.webp",
@@ -448,7 +448,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/dell-logo-transparent-free-png.webp",
     categoryIds: ["servers-and-computing"],
     description:
-      "Industry-standard PowerEdge rack and tower servers, Precision engineering workstations, and OptiPlex enterprise desktops.",
+      "PowerEdge rack and tower servers, Precision rigs, and OptiPlex work PCs.",
     productIds: ["rack-servers", "tower-servers", "desktops-and-laptops"],
     origin: "USA",
     image: "/assets/products/rack-servers.webp",
@@ -461,7 +461,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/HP-Logo-1979-scaled.png",
     categoryIds: ["servers-and-computing"],
     description:
-      "ProLiant scalable rack servers, enterprise storage arrays, commercial EliteBook laptops, and heavy-duty LaserJet printers.",
+      "ProLiant rack servers, storage units, EliteBook laptops, and LaserJet printers.",
     productIds: ["rack-servers", "tower-servers", "desktops-and-laptops", "printers-and-supplies"],
     origin: "USA",
     image: "/assets/products/rack-servers.webp",
@@ -474,7 +474,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Lenovo-Logo-scaled.png",
     categoryIds: ["servers-and-computing"],
     description:
-      "ThinkSystem enterprise rack servers, ThinkStation workstations, and secure ThinkPad commercial business computers.",
+      "ThinkSystem rack servers, ThinkStation rigs, and ThinkPad work laptops.",
     productIds: ["rack-servers", "tower-servers", "desktops-and-laptops"],
     origin: "Global",
     image: "/assets/products/rack-servers.webp",
@@ -487,7 +487,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Eaton-Logo-scaled.png",
     categoryIds: ["servers-and-computing", "fire-and-safety-systems"],
     description:
-      "High-efficiency online double-conversion UPS systems, critical power distribution units (PDU), and life safety emergency lighting.",
+      "Clean online UPS power, rack PDU bars, and safe exit lights.",
     productIds: ["ups-and-pdus", "fire-detection-and-alarm", "emergency-and-fire-safety"],
     origin: "USA / Ireland",
     image: "/assets/products/rack-servers.webp",
@@ -500,7 +500,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Vertiv_logo.svg-scaled.webp",
     categoryIds: ["servers-and-computing", "structured-cabling"],
     description:
-      "Liebert critical UPS power continuity, thermal management precision cooling, and integrated modular data center racks.",
+      "Liebert UPS backup power, server room cooling, and data racks.",
     productIds: ["ups-and-pdus", "network-cabinets"],
     origin: "USA",
     image: "/assets/products/rack-servers.webp",
@@ -513,7 +513,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/schneider-electric-logo-png-transparent-1.png",
     categoryIds: ["servers-and-computing", "industrial-automation", "structured-cabling", "networking"],
     description:
-      "APC Smart-UPS, Modicon industrial automation PLCs, hardened industrial switches, and integrated building management systems.",
+      "APC Smart-UPS, Modicon PLCs, tough plant switches, and room controls.",
     productIds: [
       "ups-and-pdus",
       "network-cabinets",
@@ -535,7 +535,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Phoenix-Contact-Logo-Vector.svg-.png",
     categoryIds: ["industrial-automation", "networking"],
     description:
-      "Industrial Ethernet networking hardware, surge protection modules, terminal blocks, and automation signal conditioners.",
+      "Plant Ethernet gear, surge guards, wire blocks, and signal units.",
     productIds: ["industrial-switches", "control-cables", "instrumentation"],
     origin: "Germany",
     image: "/assets/products/industrial-switches.webp",
@@ -548,7 +548,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Advantech-logo.webp",
     categoryIds: ["industrial-automation"],
     description:
-      "Rugged industrial computers, ADAM distributed data acquisition modules, and harsh-environment automation gateways.",
+      "Tough plant PCs, ADAM I/O units, and gateways for harsh sites.",
     productIds: ["industrial-switches", "instrumentation"],
     origin: "Taiwan",
     image: "/assets/products/industrial-switches.webp",
@@ -561,7 +561,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/hirschmann-logo-png-transparent.png",
     categoryIds: ["industrial-automation", "networking"],
     description:
-      "Mission-critical industrial Ethernet switches, redundant ring topologies, and high-vibration railway certified networking.",
+      "Tough plant Ethernet switches, ring links, and rail-ready gear.",
     productIds: ["industrial-switches"],
     origin: "Germany",
     image: "/assets/products/industrial-switches.webp",
@@ -574,7 +574,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/weidmuller-gruppe-vector-logo_900x500.png",
     categoryIds: ["industrial-automation"],
     description:
-      "Smart industrial connectivity, surge protection barriers, industrial Ethernet interfaces, and control cabinet cabling.",
+      "Smart plant wire links, surge guards, Ethernet ports, and panel cables.",
     productIds: ["control-cables", "instrumentation"],
     origin: "Germany",
     image: "/assets/products/industrial-switches.webp",
@@ -587,7 +587,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/abb-logo-0-2048x2048-1.png",
     categoryIds: ["industrial-automation"],
     description:
-      "Global power and automation engineering, industrial drive interfaces, low-voltage control systems, and instrumentation.",
+      "Power gear, drive links, low-volt controls, and plant meters.",
     productIds: ["industrial-switches", "instrumentation"],
     origin: "Switzerland",
     image: "/assets/products/industrial-switches.webp",
@@ -602,7 +602,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Honeywell-Logo.wine_-scaled.png",
     categoryIds: ["fire-and-safety-systems", "security-systems"],
     description:
-      "Intelligent addressable fire alarm systems, smoke and aspirating detection, and integrated building security solutions.",
+      "Smart fire alarm panels, smoke sensors, and site safety tools.",
     productIds: ["fire-detection-and-alarm", "cctv-surveillance", "access-control"],
     origin: "USA",
     image: "/assets/products/fire-detection-and-alarm.webp",
@@ -615,7 +615,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/notifier-logo-png_seeklogo-100881.png",
     categoryIds: ["fire-and-safety-systems"],
     description:
-      "Premier manufacturer of commercial addressable fire alarm panels, emergency voice evacuation, and intelligent smoke sensors.",
+      "Fire alarm panels, voice alert gear, and smart smoke sensors.",
     productIds: ["fire-detection-and-alarm"],
     origin: "USA",
     image: "/assets/products/fire-detection-and-alarm.webp",
@@ -628,7 +628,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/edwards_logo_redblack.jpg",
     categoryIds: ["fire-and-safety-systems"],
     description:
-      "Life safety fire detection panels, EST series emergency communications, and multi-sensor signature detectors.",
+      "Fire panels, EST voice alerts, and smart multi-mode smoke sensors.",
     productIds: ["fire-detection-and-alarm"],
     origin: "USA",
     image: "/assets/products/fire-detection-and-alarm.webp",
@@ -641,7 +641,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Apollo_Fire_Detectors_Fire_Detectors_giants-egypt-2.jpg",
     categoryIds: ["fire-and-safety-systems"],
     description:
-      "Certified conventional and analogue addressable smoke detectors, heat detectors, and manual fire call points.",
+      "Tested smoke and heat sensors plus manual fire alarm pull points.",
     productIds: ["fire-detection-and-alarm"],
     origin: "UK",
     image: "/assets/products/fire-detection-and-alarm.webp",
@@ -654,7 +654,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/kidde-2-logo-png-transparent.png",
     categoryIds: ["fire-and-safety-systems"],
     description:
-      "Engineered clean agent gaseous fire suppression systems (FM-200 / ECS-500) and optical detection technologies.",
+      "Clean-gas FM-200 / ECS-500 fire control and light-based sensors.",
     productIds: ["fire-suppression"],
     origin: "USA",
     image: "/assets/products/fire-detection-and-alarm.webp",
@@ -667,7 +667,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/NAFFCO_Logo-1.png",
     categoryIds: ["fire-and-safety-systems"],
     description:
-      "Global leader in civil defense approved fire firefighting equipment, UL/FM fire suppression systems, and emergency evacuation.",
+      "Approved fire tools, UL/FM fire stop systems, and safe exit gear.",
     productIds: ["fire-detection-and-alarm", "fire-suppression", "emergency-and-fire-safety"],
     origin: "UAE / Regional",
     image: "/assets/products/fire-detection-and-alarm.webp",
@@ -680,7 +680,7 @@ export const BRANDS_DATA: Brand[] = [
     logo: "/assets/brands/Ansul-Logo.png",
     categoryIds: ["fire-and-safety-systems"],
     description:
-      "Special hazard fire protection, INERGEN inert gas suppression systems, and commercial restaurant kitchen fire systems.",
+      "High-risk fire control, INERGEN gas systems, and kitchen fire gear.",
     productIds: ["fire-suppression"],
     origin: "USA",
     image: "/assets/products/fire-detection-and-alarm.webp",
