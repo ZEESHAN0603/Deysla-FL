@@ -213,7 +213,7 @@ export const BrandDetailPage: React.FC = () => {
                       <div className="space-y-1.5 pt-2 border-t border-slate-100">
                         {item.specs.map((spec, sIdx) => (
                           <div key={sIdx} className="flex items-center gap-2 text-xs text-slate-600">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span aria-hidden="true" className="w-3.5 h-3.5 rounded-full bg-blue-50 text-blue-600 text-[9px] font-bold flex items-center justify-center shrink-0">✓</span>
                             <span>{spec}</span>
                           </div>
                         ))}
@@ -320,7 +320,7 @@ export const BrandDetailPage: React.FC = () => {
                         className="text-xs font-bold text-slate-900 hover:text-blue-700 flex items-center gap-1 group"
                       >
                         <span>{isAr ? "المواصفات الفنية" : "Specifications"}</span>
-                        <ArrowRight className="w-3 h-3 rtl-flip group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform text-slate-400" />
+                        <span aria-hidden="true" className="inline-block rtl:rotate-180 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform text-slate-400">→</span>
                       </Link>
 
                       <button
@@ -389,7 +389,7 @@ export const BrandDetailPage: React.FC = () => {
                     </div>
                     <span className="text-xs font-semibold text-blue-600 mt-4 flex items-center gap-1">
                       <span>{isAr ? "معاينة النطاق الهندسي" : "View Engineering Scope"}</span>
-                      <ArrowRight className="w-3.5 h-3.5 rtl-flip" />
+                      <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span>
                     </span>
                   </Link>
                 );

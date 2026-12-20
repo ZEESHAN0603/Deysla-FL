@@ -170,7 +170,7 @@ export const ProductCategoryPage: React.FC = () => {
                           title={`Inspect ${sub}`}
                         >
                           <span>{sub}</span>
-                          <ChevronRight className="w-2.5 h-2.5 opacity-60 rtl-flip group-hover/sub:translate-x-0.5 rtl:group-hover/sub:-translate-x-0.5 transition-transform" />
+                          <span aria-hidden="true" className="opacity-60 text-[11px] leading-none inline-block rtl:rotate-180 group-hover/sub:translate-x-0.5 rtl:group-hover/sub:-translate-x-0.5 transition-transform">›</span>
                         </Link>
                       ))}
                     </div>
@@ -183,7 +183,7 @@ export const ProductCategoryPage: React.FC = () => {
                     className="text-xs font-bold text-slate-900 hover:text-blue-700 flex items-center gap-1 group"
                   >
                     <span>{dict.products.viewDetails}</span>
-                    <ArrowRight className="w-3.5 h-3.5 rtl-flip group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform text-slate-400 group-hover:text-blue-600" />
+                    <span aria-hidden="true" className="inline-block rtl:rotate-180 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform text-slate-400 group-hover:text-blue-600">→</span>
                   </Link>
 
                   <button
@@ -320,7 +320,7 @@ export const ProductCategoryPage: React.FC = () => {
                       <div className="space-y-1 pt-2 border-t border-slate-100">
                         {item.specs.map((sp, idx) => (
                           <div key={idx} className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0 mt-0.5" />
+                            <span aria-hidden="true" className="w-3.5 h-3.5 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">✓</span>
                             <span className="line-clamp-1">{sp}</span>
                           </div>
                         ))}
@@ -334,7 +334,7 @@ export const ProductCategoryPage: React.FC = () => {
                         title={`Inspect full specifications for ${item.name}`}
                       >
                         <span>{dict.products.viewDetails}</span>
-                        <ArrowRight className="w-3.5 h-3.5 rtl-flip text-slate-400 group-hover/btn:text-blue-600 group-hover/btn:translate-x-0.5 rtl:group-hover/btn:-translate-x-0.5 transition-transform" />
+                        <span aria-hidden="true" className="inline-block rtl:rotate-180 text-slate-400 group-hover/btn:text-blue-600 group-hover/btn:translate-x-0.5 rtl:group-hover/btn:-translate-x-0.5 transition-transform">→</span>
                       </Link>
 
                       <button

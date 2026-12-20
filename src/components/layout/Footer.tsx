@@ -137,7 +137,7 @@ export const Footer: React.FC = () => {
                     to={formatPath(`/services/${s.slug}`)}
                     className="text-slate-600 hover:text-[#ff7a1a] transition-colors flex items-center gap-1.5"
                   >
-                    <ChevronRight className="w-3 h-3 text-[#ff7a1a]/70 rtl-flip" />
+                    <span aria-hidden="true" className="text-[#ff7a1a]/70 text-xs leading-none inline-block rtl:rotate-180">›</span>
                     <span>{getSvcTitle(s.id, s.title)}</span>
                   </Link>
                 </li>
@@ -166,7 +166,7 @@ export const Footer: React.FC = () => {
                     to={formatPath(`/products/${cat.slug}`)}
                     className="text-slate-600 hover:text-[#ff7a1a] transition-colors flex items-center gap-1.5"
                   >
-                    <ChevronRight className="w-3 h-3 text-[#ff7a1a]/70 rtl-flip" />
+                    <span aria-hidden="true" className="text-[#ff7a1a]/70 text-xs leading-none inline-block rtl:rotate-180">›</span>
                     <span>{getCatName(cat.id, cat.name)}</span>
                   </Link>
                 </li>
