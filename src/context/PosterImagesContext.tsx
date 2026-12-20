@@ -29,27 +29,33 @@ const PosterImagesContext = createContext<PosterImagesContextType>({
 });
 
 export const PosterImagesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [catalog, setCatalog] = useState<ExtractedCatalog | null>(() => loadCachedExtractedImages());
+  const [catalog, setCatalog] = useState<ExtractedCatalog | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
-  // Check if server already has extracted products on disk
+  // Hydrate cached poster images from localStorage after mount, then check server disk status
   useEffect(() => {
-    fetch("/api/extracted-status")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.hasMaster && !catalog?.masterPoster) {
-          // If server has master, set masterPoster URL
-          setCatalog((prev) => ({
-            products: prev?.products || {},
-            services: prev?.services || {},
-            masterPoster: "/assets/deysla-solutions-library.png",
-            timestamp: Date.now(),
-          }));
-        }
-      })
-      .catch(() => {});
-  }, [catalog?.masterPoster]);
+    const cached = loadCachedExtractedImages();
+    if (cached) {
+      setCatalog(cached);
+    }
+
+    if (!cached?.masterPoster) {
+      fetch("/api/extracted-status")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.hasMaster) {
+            setCatalog((prev) => ({
+              products: prev?.products || {},
+              services: prev?.services || {},
+              masterPoster: "/assets/deysla-solutions-library.png",
+              timestamp: Date.now(),
+            }));
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   const importPoster = async (file: File | Blob): Promise<ExtractedCatalog> => {
     setIsImporting(true);

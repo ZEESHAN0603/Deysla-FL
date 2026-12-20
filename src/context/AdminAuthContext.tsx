@@ -20,7 +20,11 @@ const AdminAuthContext = createContext<AdminAuthContextType | null>(null);
 const TOKEN_KEY = 'deysla_admin_jwt';
 
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(() =>
+    typeof window !== 'undefined' && typeof localStorage !== 'undefined'
+      ? localStorage.getItem(TOKEN_KEY)
+      : null
+  );
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 

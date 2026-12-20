@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 
 export interface EnquiryItem {
   id: string; // product id or category id
@@ -37,21 +37,34 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<EnquiryItem[]>(() => {
-    try {
-      const saved = localStorage.getItem("deysla_enquiry_items");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [items, setItems] = useState<EnquiryItem[]>([]);
+  const hasHydratedRef = useRef(false);
 
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
   const [lastAddedItem, setLastAddedItem] = useState<string | null>(null);
 
   useEffect(() => {
     try {
-      localStorage.setItem("deysla_enquiry_items", JSON.stringify(items));
+      const saved = typeof localStorage !== "undefined" ? localStorage.getItem("deysla_enquiry_items") : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setItems(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    } finally {
+      hasHydratedRef.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem("deysla_enquiry_items", JSON.stringify(items));
+      }
     } catch (e) {
       console.error("Could not persist enquiry items:", e);
     }

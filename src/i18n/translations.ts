@@ -3,7 +3,7 @@ import { Language, TranslationDictionary } from './types';
 export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
   en: {
     meta: {
-      siteTitle: 'DEYSLA IT Solutions | Enterprise Technology, Infrastructure & Networking Partner',
+      siteTitle: 'DEYSLA IT Solutions',
       siteDescription: 'Leading enterprise technology distributor and systems integrator in Saudi Arabia, Bahrain, and the USA. Specializing in Cisco, Fortinet, fiber optics, structured cabling, cybersecurity, and cloud solutions.',
       keywords: 'DEYSLA, Cisco Saudi Arabia, Fortinet KSA, Structured Cabling Dammam, Fiber Optic GCC, Enterprise Networking, Cyber Security KSA, ELV Systems Dammam',
     },
@@ -299,7 +299,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
   },
   ar: {
     meta: {
-      siteTitle: 'ديسلا لحلول تقنية المعلومات | شريك البنية التحتية والشبكات المؤسسية والأمن السيبراني',
+      siteTitle: 'DEYSLA IT Solutions',
       siteDescription: 'الموزع المعتمد ومكامل الأنظمة الرائد للحلول التقنية المؤسسية في المملكة العربية السعودية والبحرين والولايات المتحدة. متخصصون في سيسكو، فورتينت، كابلات الألياف الضوئية، التمديدات الهيكلية، وحلول السحابة.',
       keywords: 'ديسلا, ديسلا لتقنية المعلومات, سيسكو السعودية, فورتينت الدمام, تمديد كابلات شبكات الدمام, ألياف ضوئية فايبر, أمن سيبراني الشرقية, أنظمة التيار الخفيف الدمام',
     },

@@ -189,25 +189,31 @@ function AppRoutes() {
   );
 }
 
-export default function App() {
+export function AppShell() {
   return (
     <AdminAuthProvider>
       <CmsContentProvider>
         <CatalogProvider>
           <CartProvider>
             <PosterImagesProvider>
-              <Router>
-                <LanguageProvider>
-                  <ScrollToTop />
-                  <SeoManager />
-                  <AppRoutes />
-                </LanguageProvider>
-              </Router>
+              <LanguageProvider>
+                <ScrollToTop />
+                <SeoManager />
+                <AppRoutes />
+              </LanguageProvider>
             </PosterImagesProvider>
           </CartProvider>
         </CatalogProvider>
       </CmsContentProvider>
     </AdminAuthProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      <AppShell />
+    </Router>
   );
 }
 

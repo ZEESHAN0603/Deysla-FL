@@ -18,6 +18,29 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
+function getCookieLanguage(): Language | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)deysla_lang=(en|ar)(?:;|$)/);
+    if (match && (match[1] === 'en' || match[1] === 'ar')) {
+      return match[1];
+    }
+  } catch {
+    // Ignore cookie read errors
+  }
+  return null;
+}
+
+function setLanguageCookie(lang: Language) {
+  if (typeof document === 'undefined') return;
+  try {
+    const secure = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `deysla_lang=${lang}; path=/; max-age=31536000; SameSite=Lax${secure}`;
+  } catch {
+    // Ignore cookie write errors
+  }
+}
+
 function getInitialLanguage(pathname: string): Language {
   // 1. Check URL path
   if (pathname.startsWith('/ar') || pathname === '/ar') {
@@ -29,7 +52,7 @@ function getInitialLanguage(pathname: string): Language {
 
   // 2. Check localStorage
   try {
-    const saved = localStorage.getItem('deysla_lang');
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('deysla_lang') : null;
     if (saved === 'en' || saved === 'ar') {
       return saved;
     }
@@ -37,11 +60,13 @@ function getInitialLanguage(pathname: string): Language {
     // localStorage may be disabled or blocked in private mode
   }
 
-  // 3. Check browser language (fallback to 'en' by default)
-  if (typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('ar')) {
-    return 'ar';
+  // 3. Check cookie preference
+  const cookieLang = getCookieLanguage();
+  if (cookieLang) {
+    return cookieLang;
   }
 
+  // 4. Default to English for first-time visitors
   return 'en';
 }
 
@@ -82,10 +107,13 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setLanguage = useCallback((newLang: Language) => {
     setLanguageState(newLang);
     try {
-      localStorage.setItem('deysla_lang', newLang);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('deysla_lang', newLang);
+      }
     } catch {
       // Ignore storage errors
     }
+    setLanguageCookie(newLang);
   }, []);
 
   const toggleLanguage = useCallback(() => {

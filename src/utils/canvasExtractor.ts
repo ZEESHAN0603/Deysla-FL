@@ -13,6 +13,7 @@ export interface ExtractedCatalog {
  * Load cached extracted images from localStorage
  */
 export function loadCachedExtractedImages(): ExtractedCatalog | null {
+  if (typeof localStorage === "undefined") return null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;

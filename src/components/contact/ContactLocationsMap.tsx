@@ -304,7 +304,7 @@ function getValidGoogleMapsApiKey(rawValue: unknown): string {
 }
 
 export const ContactLocationsMap: React.FC = () => {
-  const apiKey = getValidGoogleMapsApiKey(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
+  const apiKey = getValidGoogleMapsApiKey(import.meta.env?.VITE_GOOGLE_MAPS_API_KEY);
   const [selectedHub, setSelectedHub] = useState<HubLocation>(HUB_LOCATIONS[0]);
   const [activeInfoWindow, setActiveInfoWindow] = useState<HubLocation | null>(HUB_LOCATIONS[0]);
   const [isOverviewMode, setIsOverviewMode] = useState<boolean>(false);

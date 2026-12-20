@@ -99,6 +99,7 @@ server {
 
     ssl_certificate /etc/letsencrypt/live/deysla.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/deysla.com/privkey.pem;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     return 301 https://deysla.com$request_uri;
 }
 
