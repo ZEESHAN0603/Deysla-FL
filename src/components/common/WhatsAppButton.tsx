@@ -1,6 +1,7 @@
 import React from "react";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 import { COMPANY_DATA } from "../../data/company";
+import { buildWhatsAppUrl } from "../../lib/whatsapp";
 import { useLanguage } from "../../context/LanguageContext";
 
 interface WhatsAppButtonProps {
@@ -12,7 +13,7 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({ isHidden = false
   const prefillText = language === "ar"
     ? "مرحباً بشركة ديسلا لتقنية المعلومات، أود الاستفسار عن الحلول والمنتجات التقنية."
     : "Hello DEYSLA IT Solutions, I would like to enquire about your products and services.";
-  const whatsappUrl = `https://wa.me/${COMPANY_DATA.contact.phone}?text=${encodeURIComponent(prefillText)}`;
+  const whatsappUrl = buildWhatsAppUrl(prefillText);
 
   if (isHidden) return null;
 

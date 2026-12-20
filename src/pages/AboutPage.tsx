@@ -23,6 +23,7 @@ import {
   Phone,
   MessageSquare,
 } from "lucide-react";
+import { buildWhatsAppUrl } from "../lib/whatsapp";
 import { WhatsAppIcon } from "../components/common/WhatsAppIcon";
 import { COMPANY_DATA } from "../data/company";
 import { useLanguage } from "../context/LanguageContext";
@@ -980,7 +981,7 @@ export const AboutPage: React.FC = () => {
               </p>
               <div className="pt-2 flex flex-wrap gap-4">
                 <a
-                  href="https://wa.me/966544553670"
+                  href={buildWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-lg shadow-emerald-950/40 hover:shadow-emerald-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"

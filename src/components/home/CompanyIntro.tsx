@@ -41,7 +41,7 @@ export const CompanyIntro: React.FC = () => {
                 to={formatPath("/about")}
                 className="theme-button-primary px-7 py-3 rounded-xl text-xs font-bold uppercase tracking-wider group inline-flex items-center gap-2 shadow-md hover:scale-[1.02]"
               >
-                <span>{lang === 'ar' ? 'عرض المزيد' : 'VIEW MORE'}</span>
+                <span>{lang === 'ar' ? 'عن ديسلا لحلول تقنية المعلومات' : 'About DEYSLA IT Solutions'}</span>
                 <ArrowRight className="w-3.5 h-3.5 rtl-flip transition-transform duration-300 group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
               </Link>
             </div>

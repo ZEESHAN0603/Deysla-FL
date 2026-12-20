@@ -4,6 +4,7 @@ import { SERVICES_DATA, Service } from "../data/services";
 import { PRODUCT_CATEGORIES, ProductCategory } from "../data/productCategories";
 import { PRODUCTS_DATA, ProductType } from "../data/products";
 import { BRANDS_DATA, Brand } from "../data/brands";
+import { getLocalizedBrandDescription, getLocalizedProductType } from "../i18n/catalogTranslations";
 
 export const BASE_URL = "https://deysla.com";
 export const DEFAULT_ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
@@ -16,6 +17,8 @@ export interface PageSeoMeta {
 
 export interface ResolvedSeoMeta {
   isAdmin: boolean;
+  isFilteredQuery: boolean;
+  includeHreflang: boolean;
   routeLang: Language;
   dir: "ltr" | "rtl";
   subPath: string;
@@ -27,6 +30,33 @@ export interface ResolvedSeoMeta {
   description: string;
   robots: string;
   ogLocale: "en_US" | "ar_SA";
+}
+
+const FILTER_QUERY_KEYS = new Set(["sub", "model", "filter", "category", "search", "q"]);
+
+export function normalizeFilterQueryString(search?: string): string {
+  if (!search) return "";
+  const query = search.startsWith("?") ? search.slice(1) : search;
+  if (!query) return "";
+  const incoming = new URLSearchParams(query);
+  const pairs: Array<[string, string]> = [];
+  for (const [key, value] of incoming.entries()) {
+    const lowerKey = key.toLowerCase();
+    if (FILTER_QUERY_KEYS.has(lowerKey) && value.trim() !== "") {
+      pairs.push([lowerKey, value.trim()]);
+    }
+  }
+  if (pairs.length === 0) return "";
+  pairs.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  const normalized = new URLSearchParams();
+  for (const [k, v] of pairs) {
+    normalized.append(k, v);
+  }
+  return normalized.toString();
+}
+
+export function hasFilterQueryParams(search?: string): boolean {
+  return normalizeFilterQueryString(search).length > 0;
 }
 
 export const STATIC_PAGE_SEO: Record<Language, Record<string, PageSeoMeta>> = {
@@ -160,6 +190,7 @@ export const STATIC_PAGE_SEO: Record<Language, Record<string, PageSeoMeta>> = {
 
 export interface ResolveSeoOptions {
   fallbackLang?: Language;
+  search?: string;
   services?: Service[];
   categories?: ProductCategory[];
   products?: ProductType[];
@@ -176,6 +207,8 @@ export function resolveSeoMeta(pathname: string, options: ResolveSeoOptions = {}
   if (rawPath === "/admin" || rawPath.startsWith("/admin/")) {
     return {
       isAdmin: true,
+      isFilteredQuery: false,
+      includeHreflang: false,
       routeLang: "en",
       dir: "ltr",
       subPath: "/admin",
@@ -240,15 +273,16 @@ export function resolveSeoMeta(pathname: string, options: ResolveSeoOptions = {}
         const catName = category
           ? CATEGORY_TRANSLATIONS[routeLang]?.[category.id]?.name || category.name
           : "";
+        const localizedProd = getLocalizedProductType(product, routeLang);
         meta =
           routeLang === "ar"
             ? {
-                title: `${product.name}${catName ? ` | ${catName}` : ""} | ديسلا`,
-                description: product.description || TRANSLATIONS.ar.meta.siteDescription,
+                title: `${localizedProd.name}${catName ? ` | ${catName}` : ""} | ديسلا`,
+                description: localizedProd.description || TRANSLATIONS.ar.meta.siteDescription,
               }
             : {
-                title: `${product.name}${catName ? ` | ${catName}` : ""} | DEYSLA`,
-                description: product.description || TRANSLATIONS.en.meta.siteDescription,
+                title: `${localizedProd.name}${catName ? ` | ${catName}` : ""} | DEYSLA`,
+                description: localizedProd.description || TRANSLATIONS.en.meta.siteDescription,
               };
       }
     } else if (category) {
@@ -276,7 +310,7 @@ export function resolveSeoMeta(pathname: string, options: ResolveSeoOptions = {}
         routeLang === "ar"
           ? {
               title: `${brand.name} | شريك تقنية معتمد لدى ديسلا`,
-              description: brand.description || TRANSLATIONS.ar.meta.siteDescription,
+              description: getLocalizedBrandDescription(brand, routeLang) || TRANSLATIONS.ar.meta.siteDescription,
             }
           : {
               title: `${brand.name} | Authorized DEYSLA Technology Partner`,
@@ -286,18 +320,29 @@ export function resolveSeoMeta(pathname: string, options: ResolveSeoOptions = {}
   }
 
   const resolved = meta || STATIC_PAGE_SEO[routeLang][""];
+  const normalizedFilterQuery = normalizeFilterQueryString(options.search);
+  const isFilteredQuery = normalizedFilterQuery.length > 0;
+  const resolvedCanonicalUrl = isFilteredQuery
+    ? `${canonicalUrl}?${normalizedFilterQuery}`
+    : canonicalUrl;
+  const baseRobots = resolved.robots || DEFAULT_ROBOTS;
+  const robots = isFilteredQuery ? "noindex, follow" : baseRobots;
+  const isNoindex = robots.toLowerCase().includes("noindex");
+
   return {
     isAdmin: false,
+    isFilteredQuery,
+    includeHreflang: !isNoindex && !isFilteredQuery,
     routeLang,
     dir: routeLang === "ar" ? "rtl" : "ltr",
     subPath,
-    canonicalUrl,
+    canonicalUrl: resolvedCanonicalUrl,
     enUrl,
     arUrl,
     xDefaultUrl: enUrl,
     title: resolved.title,
     description: resolved.description,
-    robots: resolved.robots || DEFAULT_ROBOTS,
+    robots,
     ogLocale: routeLang === "ar" ? "ar_SA" : "en_US",
   };
 }

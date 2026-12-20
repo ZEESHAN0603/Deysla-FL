@@ -83,18 +83,23 @@ export function injectSeoIntoHtml(
       /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
       `<link rel="canonical" href="${escapeHtmlAttr(meta.canonicalUrl)}" />`
     );
-    html = html.replace(
-      /<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(meta.enUrl)}" />`
-    );
-    html = html.replace(
-      /<link\s+rel="alternate"\s+hreflang="ar"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="alternate" hreflang="ar" href="${escapeHtmlAttr(meta.arUrl)}" />`
-    );
-    html = html.replace(
-      /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(meta.xDefaultUrl)}" />`
-    );
+    if (meta.includeHreflang) {
+      html = html.replace(
+        /<link\s+rel="alternate"\s+hreflang="en"\s+href="[^"]*"\s*\/?>/i,
+        `<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(meta.enUrl)}" />`
+      );
+      html = html.replace(
+        /<link\s+rel="alternate"\s+hreflang="ar"\s+href="[^"]*"\s*\/?>/i,
+        `<link rel="alternate" hreflang="ar" href="${escapeHtmlAttr(meta.arUrl)}" />`
+      );
+      html = html.replace(
+        /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i,
+        `<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(meta.xDefaultUrl)}" />`
+      );
+    } else {
+      // Filtered query states & noindex pages must not emit conflicting hreflang alternates
+      html = html.replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, "");
+    }
   } else {
     html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/gi, "");
     html = html.replace(/<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*/gi, "");

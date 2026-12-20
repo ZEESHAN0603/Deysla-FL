@@ -5,6 +5,7 @@ import { Brand } from "../data/brands";
 import { useLanguage } from "../context/LanguageContext";
 import { useCatalog } from "../context/CatalogContext";
 import { AnimatedMarqueeHero } from "../components/ui/hero-3";
+import { getLocalizedBrandDescription, getLocalizedProductType } from "../i18n/catalogTranslations";
 
 export const BrandsCatalogPage: React.FC = () => {
   const { language, formatPath } = useLanguage();
@@ -101,6 +102,42 @@ export const BrandsCatalogPage: React.FC = () => {
               <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
               <span>{isAr ? "توريد معتمد عبر قنوات التوزيع الخليجية" : "Authorized GCC Channel Supply"}</span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Directory Purpose & Readability Overview */}
+      <section className="bg-white border-b border-slate-200 py-8 sm:py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="space-y-1.5">
+            <h2 className="text-sm font-bold text-slate-900">
+              {isAr ? "هدف دليل العلامات التجارية" : "About This Brand Directory"}
+            </h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {isAr
+                ? "يساعدك هذا الدليل على استعراض الشركات المصنعة التي تعتمدها ديسلا في مشاريع البنية التحتية، ومقارنة مجالات التخصص لكل علامة تجارية بسهولة."
+                : "Use this directory to browse the enterprise manufacturers DEYSLA supplies. Filter by technology domain to find authorized hardware lines for your project."}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-sm font-bold text-slate-900">
+              {isAr ? "توريد أصلي وضمان معتمد" : "Verified Supply & Warranty"}
+            </h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {isAr
+                ? "نورّد كافة الأجهزة عبر قنوات التوزيع الرسمية بأرقام تسلسلية أصلية، مع تسجيل ضمان المصنع واتفاقيات الدعم الفني في السعودية ودول الخليج."
+                : "All equipment ships through authorized distribution channels with genuine serial numbers. We handle OEM warranty registration and local SLA support."}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-sm font-bold text-slate-900">
+              {isAr ? "اختيار الحل المناسب لمشروعك" : "Fast Engineering Selection"}
+            </h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {isAr
+                ? "افتح صفحة أي علامة تجارية للاطلاع على فئات المنتجات والخدمات الهندسية المرتبطة، أو تواصل مع فريقنا لإعداد جدول كميات معتمد."
+                : "Open any brand page to review supported product lines and deployment services. Need a bill of materials? Our pre-sales team can prepare a quote."}
+            </p>
           </div>
         </div>
       </section>
@@ -210,7 +247,7 @@ export const BrandsCatalogPage: React.FC = () => {
                         {brand.name}
                       </h2>
                       <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                        {brand.description}
+                        {getLocalizedBrandDescription(brand, language)}
                       </p>
                     </div>
 
@@ -226,7 +263,7 @@ export const BrandsCatalogPage: React.FC = () => {
                               key={p.id}
                               className="text-[11px] font-medium text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-100"
                             >
-                              {p.name}
+                              {getLocalizedProductType(p, language).name}
                             </span>
                           ))}
                           {supportedProducts.length > 2 && (
@@ -248,7 +285,7 @@ export const BrandsCatalogPage: React.FC = () => {
                         to={formatPath(`/brands/${brand.slug}`)}
                         className="text-xs font-bold text-blue-700 hover:text-blue-800 flex items-center justify-between group-hover:text-blue-600 transition-colors"
                       >
-                        <span>{isAr ? "استكشاف منتجات العلامة التجارية" : "Explore Brand Portfolio"}</span>
+                        <span>{isAr ? `استعراض حلول ${brand.name}` : `View ${brand.name} Solutions`}</span>
                         <ArrowRight className="w-3.5 h-3.5 rtl-flip group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform" />
                       </Link>
                     </div>

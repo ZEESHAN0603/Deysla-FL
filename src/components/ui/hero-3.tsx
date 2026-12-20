@@ -82,14 +82,20 @@ export const AnimatedMarqueeHero: React.FC<AnimatedMarqueeHeroProps> = ({
   onCtaClick,
   ctaHref,
 }) => {
+  const [isMounted, setIsMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   // Prepare cards: either from brandItems or plain images
   const cardsToDisplay: BrandImageItem[] =
     brandItems && brandItems.length > 0
       ? brandItems
       : images.map((src, i) => ({ name: `Brand ${i + 1}`, logo: src }));
 
-  // Duplicate for seamless infinite marquee loop
-  const duplicatedItems = [...cardsToDisplay, ...cardsToDisplay];
+  // Duplicate only after mount for seamless infinite marquee loop without bloating SSR HTML
+  const duplicatedItems = isMounted ? [...cardsToDisplay, ...cardsToDisplay] : cardsToDisplay;
 
   return (
     <section

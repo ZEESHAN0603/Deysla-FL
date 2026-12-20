@@ -116,7 +116,12 @@ export const HeroVideo: React.FC = () => {
             to={formatPath(heroContent?.ctaPrimaryLink || "/about")}
             className="inline-block px-7 sm:px-9 py-3 sm:py-3.5 theme-button-primary text-xs sm:text-sm font-black uppercase tracking-wider rounded-xl shadow-xl hover:scale-[1.02] transition-all cursor-pointer"
           >
-            {lang === 'ar' ? 'تعرف على ديسلا' : (heroContent?.ctaPrimaryText || 'LEARN MORE')}
+            {lang === 'ar'
+              ? 'تعرّف على ديسلا لحلول تقنية المعلومات'
+              : (heroContent?.ctaPrimaryText &&
+                  heroContent.ctaPrimaryText.trim().toUpperCase() !== 'LEARN MORE'
+                  ? heroContent.ctaPrimaryText
+                  : 'Learn more about DEYSLA')}
           </Link>
         </div>
       </div>

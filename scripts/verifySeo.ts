@@ -190,7 +190,86 @@ async function runTests() {
       const res = await request(dr);
       assert(res.status === 200, `Dynamic route ${dr} expected 200, got ${res.status}`);
       assert(res.body.includes(`<link rel="canonical" href="https://deysla.com${dr}"`), `Dynamic route ${dr} canonical mismatch`);
+      const h1Matches = res.body.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/g) || [];
+      assert(h1Matches.length === 1, `Dynamic route ${dr} expected 1 <h1> in initial HTML, got ${h1Matches.length}`);
+      const rootMatch = res.body.match(/<div id="root"[^>]*>([\s\S]*)<\/div>\s*<\/body>/i);
+      const words = rootMatch ? stripTagsToWords(rootMatch[1]) : [];
+      assert(words.length > 100, `Dynamic route ${dr} expected > 100 visible words in initial HTML, got ${words.length}`);
+      assert(!res.body.includes("https://wa.me/+"), `Dynamic route ${dr} contains non-normalized wa.me/+ URL`);
     }
+
+    // 6b. Filtered query URLs must self-canonicalize (normalized), set noindex, follow, and omit hreflang
+    const filteredQueryRoutes = [
+      {
+        path: "/ar/products/communications/audio-solutions?sub=Ceiling%20Speakers",
+        canonical: "https://deysla.com/ar/products/communications/audio-solutions?sub=Ceiling+Speakers",
+      },
+      {
+        path: "/en/products/networking/network-switches?model=test-model",
+        canonical: "https://deysla.com/en/products/networking/network-switches?model=test-model",
+      },
+    ];
+    for (const fq of filteredQueryRoutes) {
+      const res = await request(fq.path);
+      assert(res.status === 200, `Filtered query ${fq.path} expected 200, got ${res.status}`);
+      assert(res.body.includes(`<link rel="canonical" href="${fq.canonical}"`), `Filtered query ${fq.path} canonical mismatch (expected ${fq.canonical})`);
+      assert(res.body.includes('content="noindex, follow"'), `Filtered query ${fq.path} missing meta robots noindex, follow`);
+      assert(String(res.headers["x-robots-tag"] || "").includes("noindex, follow"), `Filtered query ${fq.path} missing X-Robots-Tag: noindex, follow`);
+      assert(!res.body.includes('rel="alternate" hreflang='), `Filtered query ${fq.path} must not emit hreflang tags`);
+    }
+    console.log("PASS: Filtered query URL self-canonicalization, noindex, follow, and hreflang exclusion checks");
+
+    // 6b2. All 12 previously-missing Arabic category & service metadata translations must be Arabic
+    const fixedArabicMetaRoutes = [
+      "/ar/products/structured-cabling",
+      "/ar/products/digital-displays-and-kiosks",
+      "/ar/products/servers-and-computing",
+      "/ar/products/industrial-automation",
+      "/ar/products/fire-and-safety-systems",
+      "/ar/services/data-migration",
+      "/ar/services/voip-communications",
+      "/ar/services/erpnext-solutions",
+      "/ar/services/cloud-solutions",
+      "/ar/services/industrial-automation",
+      "/ar/services/software-development",
+      "/ar/services/governance-and-audit",
+    ];
+    for (const arMetaRoute of fixedArabicMetaRoutes) {
+      const res = await request(arMetaRoute);
+      assert(res.status === 200, `${arMetaRoute} expected 200, got ${res.status}`);
+      const descMatch = res.body.match(/<meta\s+name="description"\s+content="([^"]+)"/i);
+      const desc = descMatch ? descMatch[1] : "";
+      const titleMatch = res.body.match(/<title>([^<]+)<\/title>/i);
+      const title = titleMatch ? titleMatch[1] : "";
+      assert(/[\u0600-\u06FF]/.test(title), `${arMetaRoute} title is not Arabic: "${title}"`);
+      assert(/[\u0600-\u06FF]/.test(desc), `${arMetaRoute} meta description is not Arabic: "${desc}"`);
+    }
+    console.log(`PASS: All ${fixedArabicMetaRoutes.length} fixed Arabic category & service routes have Arabic title & meta description`);
+
+    // 6c. Homepage descriptive anchor & WhatsApp normalization
+    const enHome = await request("/en");
+    assert(enHome.body.includes("Learn more about DEYSLA"), "Homepage /en missing descriptive 'Learn more about DEYSLA' link text");
+    assert(!enHome.body.includes("https://wa.me/+"), "Homepage /en contains non-normalized wa.me/+ URL");
+    assert(enHome.body.includes("https://wa.me/966544553670"), "Homepage /en missing normalized https://wa.me/966544553670 URL");
+    console.log("PASS: Descriptive /en/about anchor and normalized WhatsApp URL checks");
+
+    // 6d. Arabic pages contain genuine Arabic primary content
+    const arContentRoutes = [
+      "/ar/brands",
+      "/ar/products/fire-and-safety-systems",
+      "/ar/products/networking",
+      "/ar/products/structured-cabling",
+      "/ar/projects",
+    ];
+    for (const arRoute of arContentRoutes) {
+      const res = await request(arRoute);
+      assert(res.status === 200, `${arRoute} expected 200, got ${res.status}`);
+      const rootMatch = res.body.match(/<div id="root"[^>]*>([\s\S]*)<\/div>\s*<\/body>/i);
+      const arChars = ((rootMatch?.[1] || "").match(/[\u0600-\u06FF]/g) || []).length;
+      assert(arChars > 200, `${arRoute} expected > 200 Arabic characters in initial HTML, got ${arChars}`);
+      assert(res.body.includes('<html lang="ar" dir="rtl"'), `${arRoute} missing html lang="ar" dir="rtl"`);
+    }
+    console.log("PASS: Arabic primary content & RTL language checks on all 5 flagged routes");
     const adminRes = await request("/admin");
     assert(adminRes.status === 200 && adminRes.body.includes("noindex, nofollow"), "/admin expected 200 with noindex, nofollow");
     const apiCatalog = await request("/api/catalog");

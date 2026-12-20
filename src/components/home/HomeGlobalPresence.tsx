@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { WhatsAppIcon } from "../common/WhatsAppIcon";
 import { COMPANY_DATA } from "../../data/company";
+import { buildWhatsAppUrl } from "../../lib/whatsapp";
 import { useLanguage } from "../../context/LanguageContext";
 
 interface SocialChannel {
@@ -47,7 +48,7 @@ const GLOBAL_SOCIAL_CHANNELS: SocialChannel[] = [
   {
     name: "WhatsApp",
     handle: "+966 544 553 670",
-    url: "https://wa.me/966544553670",
+    url: buildWhatsAppUrl(),
     icon: (props) => <WhatsAppIcon variant="monochrome" {...props} />,
     hoverColor: "hover:text-white hover:border-neutral-600 hover:bg-neutral-800",
   },

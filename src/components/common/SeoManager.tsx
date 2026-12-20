@@ -45,6 +45,7 @@ export function SeoManager() {
   useEffect(() => {
     const resolved = resolveSeoMeta(location.pathname, {
       fallbackLang: language,
+      search: location.search,
       services,
       categories,
       products,
@@ -54,13 +55,18 @@ export function SeoManager() {
     if (resolved.isAdmin) {
       document.title = resolved.title;
       upsertMeta("name", "robots", resolved.robots);
+      document.head.querySelectorAll('link[rel="canonical"], link[rel="alternate"][hreflang]').forEach((el) => el.remove());
       return;
     }
 
     upsertLink("canonical", resolved.canonicalUrl);
-    upsertLink("alternate", resolved.enUrl, "en");
-    upsertLink("alternate", resolved.arUrl, "ar");
-    upsertLink("alternate", resolved.xDefaultUrl, "x-default");
+    if (resolved.includeHreflang) {
+      upsertLink("alternate", resolved.enUrl, "en");
+      upsertLink("alternate", resolved.arUrl, "ar");
+      upsertLink("alternate", resolved.xDefaultUrl, "x-default");
+    } else {
+      document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+    }
 
     document.title = resolved.title;
     upsertMeta("name", "description", resolved.description);
@@ -72,7 +78,7 @@ export function SeoManager() {
     upsertMeta("name", "twitter:url", resolved.canonicalUrl);
     upsertMeta("name", "twitter:title", resolved.title);
     upsertMeta("name", "twitter:description", resolved.description);
-  }, [location.pathname, language, categories, products, brands, services]);
+  }, [location.pathname, location.search, language, categories, products, brands, services]);
 
   return null;
 }

@@ -11,6 +11,7 @@ import { usePosterImages } from "../context/PosterImagesContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useCatalog } from "../context/CatalogContext";
 import { CATEGORY_TRANSLATIONS, SERVICE_TRANSLATIONS } from "../i18n/translations";
+import { getLocalizedProductType } from "../i18n/catalogTranslations";
 
 export const ProductCategoryPage: React.FC = () => {
   const { categorySlug } = useParams<{ categorySlug: string }>();
@@ -148,10 +149,10 @@ export const ProductCategoryPage: React.FC = () => {
 
                   <div>
                     <h3 className="text-base font-bold text-slate-900 uppercase">
-                      {prod.name}
+                      {getLocalizedProductType(prod, lang).name}
                     </h3>
                     <p className="text-xs text-slate-500 leading-relaxed mt-1">
-                      {prod.description}
+                      {getLocalizedProductType(prod, lang).description}
                     </p>
                   </div>
 
@@ -265,7 +266,7 @@ export const ProductCategoryPage: React.FC = () => {
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {p.name} ({count})
+                    {getLocalizedProductType(p, lang).name} ({count})
                   </button>
                 );
               })}

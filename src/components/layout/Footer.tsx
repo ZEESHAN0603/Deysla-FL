@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { WhatsAppIcon } from "../common/WhatsAppIcon";
 import { COMPANY_DATA } from "../../data/company";
+import { buildWhatsAppUrl } from "../../lib/whatsapp";
 import { PRODUCT_CATEGORIES } from "../../data/productCategories";
 import { SERVICES_DATA } from "../../data/services";
 import { useLanguage } from "../../context/LanguageContext";
@@ -110,7 +111,7 @@ export const Footer: React.FC = () => {
                 <Youtube className="w-4 h-4" />
               </a>
               <a
-                href="https://wa.me/966544553670"
+                href={buildWhatsAppUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#ff7a1a] hover:border-orange-300 shadow-2xs transition-colors"
@@ -230,7 +231,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <a
-                  href={`https://wa.me/${COMPANY_DATA.contact.phone}`}
+                  href={buildWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[#ff7a1a] hover:text-[#0052cc] font-medium transition-colors"

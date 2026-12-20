@@ -68,7 +68,7 @@ app.post('/api/chat', (req, res) => {
 import fs from 'fs';
 import { ensureUploadsDir, getUploadsDir, getLegacyUploadsDir } from './src/server/imageService';
 import { injectSeoIntoHtml } from './src/seo/htmlInjector';
-import { STATIC_PAGE_SEO } from './src/seo/seoMeta';
+import { STATIC_PAGE_SEO, hasFilterQueryParams } from './src/seo/seoMeta';
 import { SERVICES_DATA } from './src/data/services';
 import { PRODUCT_CATEGORIES } from './src/data/productCategories';
 import { PRODUCTS_DATA } from './src/data/products';
@@ -259,11 +259,19 @@ app.get('*', async (req, res) => {
   }
 
   const normalizedPath = req.path.replace(/\/+$/, '') || '/';
+  const rawSearch = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  const isFilteredQuery = hasFilterQueryParams(rawSearch);
   const relativeRoute = normalizedPath.replace(/^\/+/, '');
   if (relativeRoute && !relativeRoute.includes('..')) {
     const prerenderedPath = path.resolve(distPath, relativeRoute, 'index.html');
     if (prerenderedPath.startsWith(distPath + path.sep) && fs.existsSync(prerenderedPath)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      if (isFilteredQuery) {
+        const prerenderedHtml = fs.readFileSync(prerenderedPath, 'utf-8');
+        const html = injectSeoIntoHtml(prerenderedHtml, normalizedPath, undefined, { search: rawSearch });
+        res.setHeader('X-Robots-Tag', 'noindex, follow');
+        return res.status(200).send(html);
+      }
       return res.sendFile(prerenderedPath);
     }
   }
@@ -277,8 +285,11 @@ app.get('*', async (req, res) => {
   const indexPath = path.join(distPath, 'index.html');
   if (fs.existsSync(indexPath)) {
     const templateHtml = fs.readFileSync(indexPath, 'utf-8');
-    const html = injectSeoIntoHtml(templateHtml, normalizedPath, undefined, seoOptions);
+    const html = injectSeoIntoHtml(templateHtml, normalizedPath, undefined, { ...seoOptions, search: rawSearch });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (isFilteredQuery) {
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
+    }
     return res.status(200).send(html);
   } else {
     // If running in development without dist, check public index or return notice

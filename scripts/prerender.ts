@@ -6,6 +6,8 @@ import { StaticRouter } from "react-router-dom";
 import { AppShell } from "../src/App";
 import { SERVICES_DATA } from "../src/data/services";
 import { PRODUCT_CATEGORIES } from "../src/data/productCategories";
+import { PRODUCTS_DATA } from "../src/data/products";
+import { BRANDS_DATA } from "../src/data/brands";
 import { injectSeoIntoHtml } from "../src/seo/htmlInjector";
 
 const DIST_DIR = path.resolve(process.cwd(), "dist");
@@ -29,8 +31,22 @@ function getRoutesToPrerender(): string[] {
 
   const servicePaths = SERVICES_DATA.map((s) => `/services/${s.slug}`);
   const categoryPaths = PRODUCT_CATEGORIES.map((c) => `/products/${c.slug}`);
+  const brandPaths = BRANDS_DATA.filter((b) => b.status !== "inactive").map(
+    (b) => `/brands/${b.slug}`
+  );
+  const productPaths = PRODUCTS_DATA.filter(
+    (p) => p.status !== "inactive" && p.categoryId && p.slug
+  ).map((p) => `/products/${p.categoryId}/${p.slug}`);
 
-  const allSubPaths = [...staticPaths, ...servicePaths, ...categoryPaths];
+  const allSubPaths = Array.from(
+    new Set([
+      ...staticPaths,
+      ...servicePaths,
+      ...categoryPaths,
+      ...brandPaths,
+      ...productPaths,
+    ])
+  );
   const routes: string[] = [];
   for (const lang of ["en", "ar"] as const) {
     for (const sub of allSubPaths) {

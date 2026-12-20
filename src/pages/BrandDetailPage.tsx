@@ -8,6 +8,7 @@ import { usePosterImages } from "../context/PosterImagesContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useCatalog } from "../context/CatalogContext";
 import { CATEGORY_TRANSLATIONS, SERVICE_TRANSLATIONS } from "../i18n/translations";
+import { getLocalizedBrandDescription, getLocalizedProductType } from "../i18n/catalogTranslations";
 
 export const BrandDetailPage: React.FC = () => {
   const { brandSlug } = useParams<{ brandSlug: string }>();
@@ -87,7 +88,7 @@ export const BrandDetailPage: React.FC = () => {
                 {brand.name}
               </h1>
               <p className="text-xs sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-                {brand.description}
+                {getLocalizedBrandDescription(brand, language)}
               </p>
               <div className="flex items-center gap-4 text-xs text-slate-600 font-medium pt-2 flex-wrap">
                 <span>
@@ -295,9 +296,9 @@ export const BrandDetailPage: React.FC = () => {
                         </span>
                       </div>
                       <div>
-                        <h3 className="text-sm font-bold text-slate-900 mt-0.5">{p.name}</h3>
+                        <h3 className="text-sm font-bold text-slate-900 mt-0.5">{getLocalizedProductType(p, language).name}</h3>
                         <p className="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">
-                          {p.description}
+                          {getLocalizedProductType(p, language).description}
                         </p>
                       </div>
 
@@ -344,7 +345,7 @@ export const BrandDetailPage: React.FC = () => {
             ) : (
               <div className="p-8 rounded-2xl border border-slate-200 bg-slate-50 text-center space-y-2">
                 <p className="text-sm font-bold text-slate-900">
-                  {isAr ? "جاري تحديث الدليل" : "[PRODUCT_MAPPING_REQUIRED]"}
+                  {isAr ? "جاري تحديث الدليل" : "Catalogue Mapping in Progress"}
                 </p>
                 <p className="text-xs text-slate-600 max-w-md mx-auto">
                   {isAr
@@ -368,7 +369,7 @@ export const BrandDetailPage: React.FC = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {relatedServices.map((svc) => {
-                const sTrans = isAr ? SERVICE_TRANSLATIONS['ar']?.[svc.slug] : null;
+                const sTrans = isAr ? SERVICE_TRANSLATIONS['ar']?.[svc.id] : null;
                 const sTitle = sTrans?.title || svc.title;
                 const sDesc = sTrans?.shortDescription || svc.shortDescription;
                 return (
