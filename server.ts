@@ -130,6 +130,18 @@ app.get(
   })
 );
 
+// 3c. Serve /en/contact/beautyz.vcf explicitly as a downloadable vCard (never fall through to static or SPA)
+app.get(
+  '/en/contact/beautyz.vcf',
+  createVcardDownloadHandler({
+    candidatePaths: [
+      path.join(distPath, 'en', 'contact', 'beautyz.vcf'),
+      path.join(publicPath, 'en', 'contact', 'beautyz.vcf'),
+    ],
+    downloadFilename: 'beautyz.vcf',
+  })
+);
+
 // 4. Serve frontend static build (disable directory index & trailing-slash redirects so /en and /ar return 200 directly)
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath, { index: false, redirect: false }));
